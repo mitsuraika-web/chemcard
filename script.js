@@ -4793,22 +4793,23 @@ function getMatchingPlural(number) {
 
 function finishMatchingRound() {
 
-    // Если это последний раунд —
-    // показываем только финальный результат.
+    // Раунд решён.
+    // Игровое поле остаётся на экране.
+
     if (
         matchingRoundIndex >=
         matchingRounds.length - 1
     ) {
 
-        showMatchingResult();
+        matchingNextButton.textContent =
+            "Завершить";
 
-        return;
+    } else {
+
+        matchingNextButton.textContent =
+            "Далее →";
+
     }
-
-
-    // Раунд решён.
-    // Игровое поле оставляем на экране.
-    // Просто показываем кнопку "Далее".
 
     matchingNextButton.classList.remove(
         "hidden"
@@ -4838,11 +4839,28 @@ matchingNextButton.addEventListener(
         }
 
 
-        // Переходим к следующему раунду
+        // Если это последний раунд,
+        // показываем итоговый результат.
+
+        if (
+            matchingRoundIndex >=
+            matchingRounds.length - 1
+        ) {
+
+            showMatchingResult();
+
+            return;
+
+        }
+
+
+        // Переходим к следующему раунду.
+
         matchingRoundIndex++;
 
 
-        // Прячем кнопку
+        // Прячем кнопку.
+
         matchingNextButton.classList.add(
             "hidden"
         );
