@@ -5212,6 +5212,10 @@ const groupingResult =
         "#grouping-result"
     );
 
+const groupingFinishButton =
+    document.querySelector(
+        "#grouping-finish-button"
+    );
 
 let groupingData = [];
 
@@ -5646,7 +5650,12 @@ function showGroupingGame() {
                             groupingTotalItems
                         ) {
 
-                            showGroupingResult();
+                            // Все элементы распределены правильно.
+                            // Показываем кнопку завершения.
+
+                            groupingFinishButton.classList.remove(
+                                "hidden"
+                            );
 
                         }
 
@@ -5685,12 +5694,41 @@ function showGroupingGame() {
 
 }
 
+// ========================================
+// ЗАВЕРШЕНИЕ ГРУППОВОЙ СОРТИРОВКИ
+// ========================================
+
+groupingFinishButton.addEventListener(
+    "click",
+    function() {
+
+        // Проверяем, что все элементы распределены
+
+        if (
+            groupingCorrectItems !==
+            groupingTotalItems
+        ) {
+
+            return;
+
+        }
+
+        // Показываем итоговый результат
+
+        showGroupingResult();
+
+    }
+);
 
 // ========================================
 // ФИНАЛЬНЫЙ РЕЗУЛЬТАТ
 // ========================================
 
 function showGroupingResult() {
+
+    groupingFinishButton
+        .classList
+        .add("hidden");
 
     groupingItems
         .classList
@@ -5795,6 +5833,9 @@ function resetGroupingPage() {
 
     groupingCorrectItems = 0;
 
+    groupingFinishButton
+        .classList
+        .add("hidden");
 
     groupingItems.innerHTML = "";
     groupingGroups.innerHTML = "";
