@@ -2203,6 +2203,7 @@ let flashcardsIndex = 0;
 let flashcardShowingAnswer = false;
 let flashcardsOrder = [];
 let flashcardsDirection = "normal";
+let flashcardsPendingDirection = null;
 
 // ========================================
 // ОТКРЫВАЕМ РЕЖИМ КАРТОЧЕК
@@ -2619,6 +2620,9 @@ document.querySelectorAll(".mode-card").forEach(
 // ВЫБОР НАПРАВЛЕНИЯ КАРТОЧЕК
 // ========================================
 
+const flashcardsStartButton =
+    document.querySelector("#flashcards-start-button");
+
 document.querySelectorAll(
     ".flashcards-direction-button"
 ).forEach(
@@ -2628,98 +2632,131 @@ document.querySelectorAll(
             "click",
             function() {
 
-                const direction =
+                // Запоминаем выбранное направление
+                flashcardsPendingDirection =
                     directionButton.dataset.direction;
 
-                const savedSets =
-                    JSON.parse(
-                        localStorage.getItem("chemSets")
-                    ) || [];
+                // Убираем выделение со всех вариантов
+                document.querySelectorAll(
+                    ".flashcards-direction-button"
+                ).forEach(
+                    function(button) {
 
-                const set =
-                    savedSets[editingSetIndex];
-
-                if (!set || !set.cards.length) {
-                    return;
-                }
-
-                flashcardsDirection = direction;
-
-                // Формируем порядок карточек
-                flashcardsOrder = set.cards.map(
-                    function(card, index) {
-
-                        return {
-                            cardIndex: index,
-                            reverse: direction === "reverse"
-                        };
+                        button.classList.remove("selected");
 
                     }
                 );
 
-                // Перемешанный режим:
-                // меняем порядок и направление карточек
+                // Выделяем выбранный вариант
+                directionButton.classList.add("selected");
 
-                if (direction === "mixed") {
-
-                    for (
-                        let i = flashcardsOrder.length - 1;
-                        i > 0;
-                        i--
-                    ) {
-
-                        const j =
-                            Math.floor(
-                                Math.random() * (i + 1)
-                            );
-
-                        [
-                            flashcardsOrder[i],
-                            flashcardsOrder[j]
-                        ] = [
-                            flashcardsOrder[j],
-                            flashcardsOrder[i]
-                        ];
-
-                    }
-
-                    flashcardsOrder.forEach(
-                        function(card) {
-
-                            card.reverse =
-                                Math.random() < 0.5;
-
-                        }
-                    );
-
-                }
-
-                // Начинаем изучение
-                flashcardsIndex = 0;
-                flashcardShowingAnswer = false;
-
-                // Скрываем выбор направления
-                flashcardsDirectionChoice.classList.add(
-                    "hidden"
-                );
-
-                // Показываем карточки
-                flashcard.classList.remove("hidden");
-
-                flashcardsProgress.classList.remove(
-                    "hidden"
-                );
-
-                document.querySelector(".flashcard-hint")
-                    .classList.remove("hidden");
-
-                document.querySelector(".flashcard-controls")
-                    .classList.remove("hidden");
-
-                showFlashcard();
+                // Показываем кнопку Далее
+                flashcardsStartButton.classList.remove("hidden");
 
             }
         );
+
+    }
+);
+
+
+// ========================================
+// ЗАПУСК ИЗУЧЕНИЯ КАРТОЧЕК
+// ========================================
+
+flashcardsStartButton.addEventListener(
+    "click",
+    function() {
+
+        if (!flashcardsPendingDirection) {
+            return;
+        }
+
+        const savedSets =
+            JSON.parse(
+                localStorage.getItem("chemSets")
+            ) || [];
+
+        const set =
+            savedSets[editingSetIndex];
+
+        if (!set || !set.cards.length) {
+            return;
+        }
+
+        const direction =
+            flashcardsPendingDirection;
+
+        flashcardsDirection = direction;
+
+        // Формируем порядок карточек
+        flashcardsOrder = set.cards.map(
+            function(card, index) {
+
+                return {
+                    cardIndex: index,
+                    reverse: direction === "reverse"
+                };
+
+            }
+        );
+
+        // Перемешанный режим
+        if (direction === "mixed") {
+
+            // Перемешиваем порядок карточек
+            for (
+                let i = flashcardsOrder.length - 1;
+                i > 0;
+                i--
+            ) {
+
+                const j =
+                    Math.floor(
+                        Math.random() * (i + 1)
+                    );
+
+                [
+                    flashcardsOrder[i],
+                    flashcardsOrder[j]
+                ] = [
+                    flashcardsOrder[j],
+                    flashcardsOrder[i]
+                ];
+
+            }
+
+            // Случайно выбираем направление каждой карточки
+            flashcardsOrder.forEach(
+                function(card) {
+
+                    card.reverse =
+                        Math.random() < 0.5;
+
+                }
+            );
+
+        }
+
+        // Начинаем изучение
+        flashcardsIndex = 0;
+        flashcardShowingAnswer = false;
+
+        // Скрываем выбор направления
+        flashcardsDirectionChoice.classList.add("hidden");
+
+        // Показываем карточки
+        flashcard.classList.remove("hidden");
+
+        flashcardsProgress.classList.remove("hidden");
+
+        document.querySelector(".flashcard-hint")
+            .classList.remove("hidden");
+
+        document.querySelector(".flashcard-controls")
+            .classList.remove("hidden");
+
+        showFlashcard();
 
     }
 );
