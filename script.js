@@ -67,6 +67,7 @@ supabaseClient.auth.getSession().then(({ data }) => {
 
 supabaseClient.auth.onAuthStateChange((_event, session) => {
     updateAuthButton(session);
+    setTimeout(() => refreshFolderData(), 0);
 });
 
 authCloseButton.addEventListener("click", () => {
@@ -641,6 +642,125 @@ const addGroupButton =
 
 const setsContainer =
     document.querySelector("#sets-container");
+
+const foldersContainer =
+    document.querySelector("#folders-container");
+
+let savedFolders = [];
+let currentUserIsAuthor = false;
+
+async function loadFoldersFromSupabase() {
+    const { data, error } = await supabaseClient
+        .from("folders")
+        .select("*")
+        .order("created_at", { ascending: true });
+
+    if (error) {
+        console.error("Ошибка загрузки папок:", error);
+        return [];
+    }
+    return data || [];
+}
+
+async function refreshFolderData() {
+    savedFolders = await loadFoldersFromSupabase();
+
+    if (currentAuthSession) {
+        const { data, error } = await supabaseClient
+            .from("author_users")
+            .select("user_id")
+            .eq("user_id", currentAuthSession.user.id)
+            .maybeSingle();
+        currentUserIsAuthor = !error && !!data;
+    } else {
+        currentUserIsAuthor = false;
+    }
+    renderSets();
+}
+
+async function createFolder() {
+    if (!currentUserIsAuthor || !currentAuthSession) return;
+    const name = prompt("Название новой папки:");
+    if (!name || !name.trim()) return;
+
+    const { error } = await supabaseClient.from("folders").insert({
+        name: name.trim(),
+        owner_id: currentAuthSession.user.id
+    });
+    if (error) {
+        console.error("Ошибка создания папки:", error);
+        alert("Не удалось создать папку: " + error.message);
+        return;
+    }
+    await refreshFolderData();
+}
+
+async function renameFolder(folder) {
+    if (!currentUserIsAuthor || !currentAuthSession ||
+        folder.owner_id !== currentAuthSession.user.id) return;
+
+    const name = prompt("Новое название папки:", folder.name);
+    if (!name || !name.trim()) return;
+
+    const { error } = await supabaseClient.from("folders")
+        .update({ name: name.trim() }).eq("id", folder.id);
+    if (error) {
+        console.error("Ошибка переименования папки:", error);
+        alert("Не удалось переименовать папку: " + error.message);
+        return;
+    }
+    await refreshFolderData();
+}
+
+async function deleteFolder(folder) {
+    if (!currentUserIsAuthor || !currentAuthSession ||
+        folder.owner_id !== currentAuthSession.user.id) return;
+
+    if (!confirm(`Удалить папку «${folder.name}»? Наборы останутся на сайте без папки.`)) return;
+
+    const { error } = await supabaseClient.from("folders")
+        .delete().eq("id", folder.id);
+    if (error) {
+        console.error("Ошибка удаления папки:", error);
+        alert("Не удалось удалить папку: " + error.message);
+        return;
+    }
+    await syncSetsFromSupabase();
+    await refreshFolderData();
+}
+
+async function moveSetToFolder(set, folderId) {
+    if (!currentUserIsAuthor || !currentAuthSession || !set.is_author ||
+        set.owner_id !== currentAuthSession.user.id || !set.id) {
+        alert("Перемещать можно только собственные авторские наборы.");
+        return;
+    }
+
+    const newFolderId = folderId || null;
+    if (newFolderId) {
+        const targetFolder = savedFolders.find(folder => folder.id === newFolderId);
+        if (!targetFolder || targetFolder.owner_id !== currentAuthSession.user.id) {
+            alert("Можно выбрать только свою папку.");
+            return;
+        }
+    }
+
+    const { error } = await supabaseClient.from("sets")
+        .update({ folder_id: newFolderId }).eq("id", set.id);
+    if (error) {
+        console.error("Ошибка перемещения набора:", error);
+        alert("Не удалось переместить набор: " + error.message);
+        return;
+    }
+
+    const localSets = JSON.parse(localStorage.getItem("chemSets")) || [];
+    const localIndex = localSets.findIndex(item => item.id === set.id);
+    if (localIndex !== -1) {
+        localSets[localIndex].folder_id = newFolderId;
+        localStorage.setItem("chemSets", JSON.stringify(localSets));
+    }
+    await syncSetsFromSupabase();
+}
 
 
 // ========================================
@@ -1421,7 +1541,8 @@ async function saveSetData(setData) {
         type: savedCloudSet.type,
         ...(savedCloudSet.data || {}),
         owner_id: savedCloudSet.owner_id,
-        is_author: savedCloudSet.is_author
+        is_author: savedCloudSet.is_author,
+        folder_id: savedCloudSet.folder_id || null
     };
 
 
@@ -1538,7 +1659,8 @@ async function loadSetsFromSupabase() {
             type: row.type,
             ...(row.data || {}),
             owner_id: row.owner_id,
-            is_author: row.is_author
+            is_author: row.is_author,
+            folder_id: row.folder_id || null
         };
 
     });
@@ -1639,6 +1761,60 @@ function renderSets() {
             localStorage.getItem("chemSets")
         ) || [];
 
+    foldersContainer.innerHTML = "";
+    const folderTargets = new Map();
+
+    if (currentUserIsAuthor) {
+        const createButton = document.createElement("button");
+        createButton.type = "button";
+        createButton.className = "secondary-button";
+        createButton.textContent = "+ Создать папку";
+        createButton.style.margin = "0 0 16px";
+        createButton.addEventListener("click", createFolder);
+        foldersContainer.appendChild(createButton);
+    }
+
+    savedFolders.forEach(folder => {
+        const section = document.createElement("section");
+        section.className = "folder-section";
+        section.style.cssText = "margin:18px 0;padding:16px;border:1px solid #ddd;border-radius:12px;";
+
+        const heading = document.createElement("div");
+        heading.style.cssText = "display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;";
+
+        const title = document.createElement("h3");
+        title.textContent = "📁 " + folder.name;
+        title.style.margin = "0";
+        heading.appendChild(title);
+
+        if (currentUserIsAuthor && currentAuthSession &&
+            folder.owner_id === currentAuthSession.user.id) {
+            const controls = document.createElement("div");
+
+            const renameButton = document.createElement("button");
+            renameButton.type = "button";
+            renameButton.className = "secondary-button";
+            renameButton.textContent = "Переименовать";
+            renameButton.addEventListener("click", () => renameFolder(folder));
+
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "secondary-button";
+            deleteButton.textContent = "Удалить";
+            deleteButton.style.marginLeft = "8px";
+            deleteButton.addEventListener("click", () => deleteFolder(folder));
+
+            controls.append(renameButton, deleteButton);
+            heading.appendChild(controls);
+        }
+
+        const contents = document.createElement("div");
+        contents.className = "folder-sets";
+        contents.style.cssText = "display:grid;gap:12px;margin-top:14px;";
+        section.append(heading, contents);
+        foldersContainer.appendChild(section);
+        folderTargets.set(folder.id, contents);
+    });
 
     // ========================================
     // ЕСЛИ НАБОРОВ НЕТ
@@ -1748,6 +1924,43 @@ function renderSets() {
 
 
 // ========================================
+// ПЕРЕМЕЩЕНИЕ АВТОРСКОГО НАБОРА МЕЖДУ ПАПКАМИ
+// ========================================
+
+if (
+    currentUserIsAuthor &&
+    currentAuthSession &&
+    set.is_author &&
+    set.owner_id === currentAuthSession.user.id &&
+    set.id
+) {
+    const moveLabel = document.createElement("label");
+    moveLabel.textContent = "Папка: ";
+    moveLabel.style.display = "block";
+    moveLabel.style.marginTop = "10px";
+
+    const moveSelect = document.createElement("select");
+    const unfiledOption = document.createElement("option");
+    unfiledOption.value = "";
+    unfiledOption.textContent = "Без папки";
+    moveSelect.appendChild(unfiledOption);
+
+    savedFolders
+        .filter(folder => folder.owner_id === currentAuthSession.user.id)
+        .forEach(folder => {
+            const option = document.createElement("option");
+            option.value = folder.id;
+            option.textContent = folder.name;
+            moveSelect.appendChild(option);
+        });
+
+    moveSelect.value = set.folder_id || "";
+    moveSelect.addEventListener("change", () => moveSetToFolder(set, moveSelect.value));
+    moveLabel.appendChild(moveSelect);
+    setElement.appendChild(moveLabel);
+}
+
+// ========================================
 // УДАЛЕНИЕ НАБОРА
 // ========================================
 
@@ -1843,6 +2056,13 @@ if (
             openButton.addEventListener(
                 "click",
                 function() {
+
+                    const canEditThisSet =
+                        !set.is_author ||
+                        (currentAuthSession &&
+                         set.owner_id === currentAuthSession.user.id);
+
+                    editSetButton.classList.toggle("hidden", !canEditThisSet);
 
                     // Прячем главную
                     homePage.classList.add(
@@ -1980,9 +2200,15 @@ if (
             // ДОБАВЛЯЕМ НАБОР НА СТРАНИЦУ
             // ========================================
 
-            setsContainer.appendChild(
-                setElement
-            );
+            const destination = set.folder_id
+                ? folderTargets.get(set.folder_id)
+                : null;
+
+            if (destination) {
+                destination.appendChild(setElement);
+            } else {
+                setsContainer.appendChild(setElement);
+            }
 
         }
     );
@@ -1995,6 +2221,7 @@ if (
 // ========================================
 
 syncSetsFromSupabase();
+refreshFolderData();
 
 // ========================================
 // НАЗАД СО СТРАНИЦЫ НАБОРА
@@ -2051,6 +2278,11 @@ editSetButton.addEventListener(
             return;
         }
 
+        if (set.is_author &&
+            (!currentAuthSession || set.owner_id !== currentAuthSession.user.id)) {
+            alert("Редактировать этот авторский набор может только его владелец.");
+            return;
+        }
 
         setPage
             .classList
