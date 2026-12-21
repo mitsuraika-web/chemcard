@@ -650,6 +650,55 @@ let savedFolders = [];
 let currentUserIsAuthor = false;
 let currentFolderId = null;
 
+const titleSizeStorageKey = "chemcardTitleSizes";
+
+function getTitleSizePreferences() {
+    try { return JSON.parse(localStorage.getItem(titleSizeStorageKey)) || {}; }
+    catch (_) { return {}; }
+}
+
+function applyTitleSize(element, key, defaultSize) {
+    const preferences = getTitleSizePreferences();
+    element.style.fontSize = (preferences[key] || defaultSize) + "px";
+}
+
+function addTitleSizeControl(container, key, defaultSize, titleElement) {
+    const label = document.createElement("label");
+    label.className = "title-size-control";
+    label.textContent = "Размер названия: ";
+    const select = document.createElement("select");
+    [14, 16, 18, 20, 22, 24, 26, 28, 30].forEach(size => {
+        const option = document.createElement("option");
+        option.value = String(size);
+        option.textContent = size + " px";
+        select.appendChild(option);
+    });
+    const preferences = getTitleSizePreferences();
+    select.value = String(preferences[key] || defaultSize);
+    select.addEventListener("change", () => {
+        const updated = getTitleSizePreferences();
+        updated[key] = Number(select.value);
+        localStorage.setItem(titleSizeStorageKey, JSON.stringify(updated));
+        titleElement.style.fontSize = select.value + "px";
+    });
+    label.appendChild(select);
+    container.appendChild(label);
+}
+
+function createManageMenu() {
+    const details = document.createElement("details");
+    details.className = "item-manage-menu";
+    const summary = document.createElement("summary");
+    summary.textContent = "✎";
+    summary.title = "Настройки";
+    summary.setAttribute("aria-label", "Настройки элемента");
+    details.appendChild(summary);
+    const panel = document.createElement("div");
+    panel.className = "item-manage-panel";
+    details.appendChild(panel);
+    return { details, panel };
+}
+
 function getFolderPath(folderId) {
     const parts = [];
     let folder = savedFolders.find(item => item.id === folderId);
@@ -1874,26 +1923,32 @@ function renderSets() {
             open.addEventListener("click", () => { currentFolderId = folder.id; renderSets(); });
             tile.appendChild(open);
 
+            const folderTitleKey = "folder:" + folder.id;
+            applyTitleSize(open, folderTitleKey, 18);
             if (currentUserIsAuthor && currentAuthSession && folder.owner_id === currentAuthSession.user.id) {
-                const controls = document.createElement("div");
-                controls.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;";
+                const menu = createManageMenu();
                 const rename = document.createElement("button");
                 rename.type = "button"; rename.className = "secondary-button"; rename.textContent = "Переименовать";
                 rename.addEventListener("click", () => renameFolder(folder));
                 const remove = document.createElement("button");
-                remove.type = "button"; remove.className = "secondary-button"; remove.textContent = "Удалить";
+                remove.type = "button"; remove.className = "secondary-button danger-button"; remove.textContent = "Удалить папку";
                 remove.addEventListener("click", () => deleteFolder(folder));
-                controls.append(rename, remove);
+                menu.panel.append(rename, remove);
 
+                const moveLabel = document.createElement("label");
+                moveLabel.className = "title-size-control";
+                moveLabel.textContent = "Расположение: ";
                 const moveSelect = document.createElement("select");
-                moveSelect.style.cssText = "width:100%;margin-top:8px;";
-                const rootOption = document.createElement("option"); rootOption.value = ""; rootOption.textContent = "Расположение: главный уровень";
+                const rootOption = document.createElement("option"); rootOption.value = ""; rootOption.textContent = "Главный уровень";
                 moveSelect.appendChild(rootOption);
                 savedFolders.filter(item => item.owner_id === currentAuthSession.user.id && item.id !== folder.id && !getFolderPath(item.id).startsWith(getFolderPath(folder.id) + " / "))
-                    .forEach(item => { const option = document.createElement("option"); option.value = item.id; option.textContent = "В: " + getFolderPath(item.id); moveSelect.appendChild(option); });
+                    .forEach(item => { const option = document.createElement("option"); option.value = item.id; option.textContent = getFolderPath(item.id); moveSelect.appendChild(option); });
                 moveSelect.value = folder.parent_id || "";
                 moveSelect.addEventListener("change", () => moveFolder(folder, moveSelect.value));
-                tile.append(controls, moveSelect);
+                moveLabel.appendChild(moveSelect);
+                menu.panel.appendChild(moveLabel);
+                addTitleSizeControl(menu.panel, folderTitleKey, 18, open);
+                tile.appendChild(menu.details);
             }
             folderGrid.appendChild(tile);
         });
@@ -2003,78 +2058,53 @@ function renderSets() {
                         Открыть
                     </button>
 
-                    <button
-                        class="delete-set-button"
-                        type="button"
-                    >
-                        🗑
-                    </button>
-
                 </div>
 
             `;
 
 
-// ========================================
-// ПЕРЕМЕЩЕНИЕ АВТОРСКОГО НАБОРА МЕЖДУ ПАПКАМИ
-// ========================================
+const setTitle = setElement.querySelector("h3");
+const setTitleKey = "set:" + (set.id || set.title);
+applyTitleSize(setTitle, setTitleKey, 22);
 
-if (
-    currentUserIsAuthor &&
-    currentAuthSession &&
-    set.is_author &&
-    set.owner_id === currentAuthSession.user.id &&
-    set.id
-) {
+const setMenu = createManageMenu();
+const deleteButton = document.createElement("button");
+deleteButton.type = "button";
+deleteButton.className = "secondary-button danger-button delete-set-button";
+deleteButton.textContent = "Удалить набор";
+
+if (currentUserIsAuthor && currentAuthSession && set.is_author &&
+    set.owner_id === currentAuthSession.user.id && set.id) {
     const moveLabel = document.createElement("label");
+    moveLabel.className = "title-size-control";
     moveLabel.textContent = "Папка: ";
-    moveLabel.style.display = "block";
-    moveLabel.style.marginTop = "10px";
-
     const moveSelect = document.createElement("select");
     const unfiledOption = document.createElement("option");
     unfiledOption.value = "";
     unfiledOption.textContent = "Без папки";
     moveSelect.appendChild(unfiledOption);
-
-    savedFolders
-        .filter(folder => folder.owner_id === currentAuthSession.user.id)
-        .forEach(folder => {
-            const option = document.createElement("option");
-            option.value = folder.id;
-            option.textContent = getFolderPath(folder.id);
-            moveSelect.appendChild(option);
-        });
-
+    savedFolders.filter(folder => folder.owner_id === currentAuthSession.user.id).forEach(folder => {
+        const option = document.createElement("option");
+        option.value = folder.id;
+        option.textContent = getFolderPath(folder.id);
+        moveSelect.appendChild(option);
+    });
     moveSelect.value = set.folder_id || "";
     moveSelect.addEventListener("change", () => moveSetToFolder(set, moveSelect.value));
     moveLabel.appendChild(moveSelect);
-    setElement.appendChild(moveLabel);
+    setMenu.panel.appendChild(moveLabel);
+    setMenu.panel.appendChild(deleteButton);
 }
+addTitleSizeControl(setMenu.panel, setTitleKey, 22, setTitle);
+setElement.appendChild(setMenu.details);
 
 // ========================================
 // УДАЛЕНИЕ НАБОРА
 // ========================================
 
-const deleteButton =
-    setElement.querySelector(
-        ".delete-set-button"
-    );
-
-
 // Авторский набор можно удалить
 // только его владельцу
-if (
-    savedSets[index].is_author &&
-    (
-        !currentAuthSession ||
-        savedSets[index].owner_id !==
-        currentAuthSession.user.id
-    )
-) {
-    deleteButton.remove();
-
-} else {
+if (!set.is_author || (currentAuthSession && set.owner_id === currentAuthSession.user.id)) {
 
     deleteButton.addEventListener(
         "click",
