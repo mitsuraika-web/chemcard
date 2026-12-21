@@ -648,6 +648,19 @@ const foldersContainer =
 
 let savedFolders = [];
 let currentUserIsAuthor = false;
+let currentFolderId = null;
+
+function getFolderPath(folderId) {
+    const parts = [];
+    let folder = savedFolders.find(item => item.id === folderId);
+    const visited = new Set();
+    while (folder && !visited.has(folder.id)) {
+        visited.add(folder.id);
+        parts.unshift(folder.name);
+        folder = folder.parent_id ? savedFolders.find(item => item.id === folder.parent_id) : null;
+    }
+    return parts.join(" / ");
+}
 
 async function loadFoldersFromSupabase() {
     const { data, error } = await supabaseClient
@@ -685,7 +698,8 @@ async function createFolder() {
 
     const { error } = await supabaseClient.from("folders").insert({
         name: name.trim(),
-        owner_id: currentAuthSession.user.id
+        owner_id: currentAuthSession.user.id,
+        parent_id: currentFolderId
     });
     if (error) {
         console.error("Ошибка создания папки:", error);
@@ -716,7 +730,22 @@ async function deleteFolder(folder) {
     if (!currentUserIsAuthor || !currentAuthSession ||
         folder.owner_id !== currentAuthSession.user.id) return;
 
-    if (!confirm(`Удалить папку «${folder.name}»? Наборы останутся на сайте без папки.`)) return;
+    if (!confirm(`Удалить папку «${folder.name}»? Вложенные папки переместятся на уровень выше, а наборы останутся на сайте без папки.`)) return;
+
+    // Сначала поднимаем вложенные папки на уровень удаляемой папки.
+    const { error: childrenError } = await supabaseClient.from("folders")
+        .update({ parent_id: folder.parent_id || null }).eq("parent_id", folder.id);
+    if (childrenError) {
+        alert("Не удалось переместить вложенные папки: " + childrenError.message);
+        return;
+    }
+
+    const { error: setsError } = await supabaseClient.from("sets")
+        .update({ folder_id: null }).eq("folder_id", folder.id);
+    if (setsError) {
+        alert("Не удалось извлечь наборы из папки: " + setsError.message);
+        return;
+    }
 
     const { error } = await supabaseClient.from("folders")
         .delete().eq("id", folder.id);
@@ -760,6 +789,38 @@ async function moveSetToFolder(set, folderId) {
         localStorage.setItem("chemSets", JSON.stringify(localSets));
     }
     await syncSetsFromSupabase();
+}
+
+async function moveFolder(folder, parentId) {
+    if (!currentUserIsAuthor || !currentAuthSession || folder.owner_id !== currentAuthSession.user.id) return;
+    const newParentId = parentId || null;
+    if (newParentId === folder.id) {
+        alert("Папку нельзя поместить внутрь самой себя.");
+        return;
+    }
+    let ancestor = newParentId;
+    while (ancestor) {
+        if (ancestor === folder.id) {
+            alert("Нельзя переместить папку внутрь её собственного подраздела.");
+            return;
+        }
+        const parent = savedFolders.find(item => item.id === ancestor);
+        ancestor = parent ? parent.parent_id : null;
+    }
+    if (newParentId) {
+        const target = savedFolders.find(item => item.id === newParentId);
+        if (!target || target.owner_id !== currentAuthSession.user.id) {
+            alert("Можно вложить папку только в свою папку.");
+            return;
+        }
+    }
+    const { error } = await supabaseClient.from("folders")
+        .update({ parent_id: newParentId }).eq("id", folder.id);
+    if (error) {
+        alert("Не удалось переместить папку: " + error.message);
+        return;
+    }
+    await refreshFolderData();
 }
 
 
@@ -1762,67 +1823,96 @@ function renderSets() {
         ) || [];
 
     foldersContainer.innerHTML = "";
-    const folderTargets = new Map();
 
+    // Навигация по иерархии папок: на экране видны только текущий уровень.
+    const currentFolder = currentFolderId
+        ? savedFolders.find(folder => folder.id === currentFolderId)
+        : null;
+    if (currentFolderId && !currentFolder) currentFolderId = null;
+
+    const navigation = document.createElement("div");
+    navigation.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;";
+    if (currentFolder) {
+        const back = document.createElement("button");
+        back.type = "button";
+        back.className = "secondary-button";
+        back.textContent = "← Назад";
+        back.addEventListener("click", () => {
+            currentFolderId = currentFolder.parent_id || null;
+            renderSets();
+        });
+        navigation.appendChild(back);
+        const crumb = document.createElement("span");
+        crumb.textContent = getFolderPath(currentFolder.id);
+        crumb.style.fontWeight = "600";
+        navigation.appendChild(crumb);
+    }
     if (currentUserIsAuthor) {
         const createButton = document.createElement("button");
         createButton.type = "button";
         createButton.className = "secondary-button";
         createButton.textContent = "+ Создать папку";
-        createButton.style.margin = "0 0 16px";
         createButton.addEventListener("click", createFolder);
-        foldersContainer.appendChild(createButton);
+        navigation.appendChild(createButton);
     }
+    if (navigation.children.length) foldersContainer.appendChild(navigation);
 
-    savedFolders.forEach(folder => {
-        const section = document.createElement("section");
-        section.className = "folder-section";
-        section.style.cssText = "margin:18px 0;padding:16px;border:1px solid #ddd;border-radius:12px;";
+    const visibleFolders = savedFolders.filter(folder =>
+        (folder.parent_id || null) === (currentFolderId || null)
+    );
+    if (visibleFolders.length) {
+        const folderGrid = document.createElement("div");
+        folderGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:16px;";
+        visibleFolders.forEach(folder => {
+            const tile = document.createElement("div");
+            tile.className = "folder-tile";
+            tile.style.cssText = "border:1px solid #ddd;border-radius:12px;padding:13px;min-width:0;";
+            const open = document.createElement("button");
+            open.type = "button";
+            open.textContent = "📁 " + folder.name + "  ›";
+            open.style.cssText = "display:block;width:100%;text-align:left;border:0;background:transparent;padding:4px 0 10px;font:inherit;font-weight:600;cursor:pointer;overflow-wrap:anywhere;";
+            open.addEventListener("click", () => { currentFolderId = folder.id; renderSets(); });
+            tile.appendChild(open);
 
-        const heading = document.createElement("div");
-        heading.style.cssText = "display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;";
+            if (currentUserIsAuthor && currentAuthSession && folder.owner_id === currentAuthSession.user.id) {
+                const controls = document.createElement("div");
+                controls.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;";
+                const rename = document.createElement("button");
+                rename.type = "button"; rename.className = "secondary-button"; rename.textContent = "Переименовать";
+                rename.addEventListener("click", () => renameFolder(folder));
+                const remove = document.createElement("button");
+                remove.type = "button"; remove.className = "secondary-button"; remove.textContent = "Удалить";
+                remove.addEventListener("click", () => deleteFolder(folder));
+                controls.append(rename, remove);
 
-        const title = document.createElement("h3");
-        title.textContent = "📁 " + folder.name;
-        title.style.margin = "0";
-        heading.appendChild(title);
-
-        if (currentUserIsAuthor && currentAuthSession &&
-            folder.owner_id === currentAuthSession.user.id) {
-            const controls = document.createElement("div");
-
-            const renameButton = document.createElement("button");
-            renameButton.type = "button";
-            renameButton.className = "secondary-button";
-            renameButton.textContent = "Переименовать";
-            renameButton.addEventListener("click", () => renameFolder(folder));
-
-            const deleteButton = document.createElement("button");
-            deleteButton.type = "button";
-            deleteButton.className = "secondary-button";
-            deleteButton.textContent = "Удалить";
-            deleteButton.style.marginLeft = "8px";
-            deleteButton.addEventListener("click", () => deleteFolder(folder));
-
-            controls.append(renameButton, deleteButton);
-            heading.appendChild(controls);
-        }
-
-        const contents = document.createElement("div");
-        contents.className = "folder-sets";
-        contents.style.cssText = "display:grid;gap:12px;margin-top:14px;";
-        section.append(heading, contents);
-        foldersContainer.appendChild(section);
-        folderTargets.set(folder.id, contents);
-    });
+                const moveSelect = document.createElement("select");
+                moveSelect.style.cssText = "width:100%;margin-top:8px;";
+                const rootOption = document.createElement("option"); rootOption.value = ""; rootOption.textContent = "Расположение: главный уровень";
+                moveSelect.appendChild(rootOption);
+                savedFolders.filter(item => item.owner_id === currentAuthSession.user.id && item.id !== folder.id && !getFolderPath(item.id).startsWith(getFolderPath(folder.id) + " / "))
+                    .forEach(item => { const option = document.createElement("option"); option.value = item.id; option.textContent = "В: " + getFolderPath(item.id); moveSelect.appendChild(option); });
+                moveSelect.value = folder.parent_id || "";
+                moveSelect.addEventListener("change", () => moveFolder(folder, moveSelect.value));
+                tile.append(controls, moveSelect);
+            }
+            folderGrid.appendChild(tile);
+        });
+        foldersContainer.appendChild(folderGrid);
+    }
 
     // ========================================
     // ЕСЛИ НАБОРОВ НЕТ
     // ========================================
 
-    if (savedSets.length === 0) {
+    const visibleSets = savedSets.filter(set =>
+        (set.folder_id || null) === (currentFolderId || null)
+    );
 
-        setsContainer.innerHTML = `
+    if (visibleSets.length === 0) {
+        if (visibleFolders.length > 0) {
+            setsContainer.innerHTML = "";
+        } else {
+            setsContainer.innerHTML = `
             <div class="empty-sets">
                 Пока нет наборов.
                 <br><br>
@@ -1830,6 +1920,7 @@ function renderSets() {
             </div>
         `;
 
+        }
         return;
     }
 
@@ -1840,6 +1931,7 @@ function renderSets() {
 
     savedSets.forEach(
         function(set, index) {
+            if ((set.folder_id || null) !== (currentFolderId || null)) return;
 
             const setElement =
                 document.createElement("div");
@@ -1950,7 +2042,7 @@ if (
         .forEach(folder => {
             const option = document.createElement("option");
             option.value = folder.id;
-            option.textContent = folder.name;
+            option.textContent = getFolderPath(folder.id);
             moveSelect.appendChild(option);
         });
 
@@ -2200,15 +2292,7 @@ if (
             // ДОБАВЛЯЕМ НАБОР НА СТРАНИЦУ
             // ========================================
 
-            const destination = set.folder_id
-                ? folderTargets.get(set.folder_id)
-                : null;
-
-            if (destination) {
-                destination.appendChild(setElement);
-            } else {
-                setsContainer.appendChild(setElement);
-            }
+            setsContainer.appendChild(setElement);
 
         }
     );
