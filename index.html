@@ -14,7 +14,7 @@
 
     <link
         rel="stylesheet"
-        href="style.css"
+        href="style.css?v=20261226-2"
     >
 
     <style>
@@ -841,7 +841,7 @@
         </p>
 
 
-        <p class="interaction-hint">Перетащи ответ или выбери его нажатием, затем нажми на ячейку рядом с термином.</p>
+        <p class="interaction-hint">Выбери ответ и ячейку или перетащи карточку. Лупа увеличивает изображение.</p>
 
         <!-- ИГРА -->
         <div
@@ -917,7 +917,7 @@
         </p>
 
 
-        <p class="interaction-hint">Перетащи карточку или выбери её нажатием, затем нажми на нужную группу.</p>
+        <p class="interaction-hint">Выбери карточку и группу или перетащи её. Лупа увеличивает изображение.</p>
 
         <!-- КАРТОЧКИ, КОТОРЫЕ НУЖНО РАСПРЕДЕЛИТЬ -->
 
@@ -1002,13 +1002,32 @@
             Нет аккаунта? Зарегистрироваться
         </button>
 
-        <p id="auth-message" class="auth-message"></p>
+        <p id="auth-message" class="auth-message" role="status"></p>
+        <button id="auth-resend-button" class="auth-switch-button hidden" type="button">
+            Отправить письмо подтверждения повторно
+        </button>
 
     </div>
 </div>
 
+    <!-- Просмотр изображений без изменения ответов и прогресса -->
+    <dialog id="image-preview" class="image-preview" aria-labelledby="image-preview-title">
+        <div class="image-preview-header">
+            <h2 id="image-preview-title">Изображение</h2>
+            <button id="image-preview-close" type="button" aria-label="Закрыть изображение">×</button>
+        </div>
+        <div class="image-preview-body">
+            <img id="image-preview-img" alt="Увеличенное изображение карточки">
+        </div>
+        <div id="image-preview-controls" class="image-preview-controls hidden">
+            <button id="image-preview-prev" type="button" aria-label="Предыдущее изображение">←</button>
+            <span id="image-preview-count" aria-live="polite"></span>
+            <button id="image-preview-next" type="button" aria-label="Следующее изображение">→</button>
+        </div>
+    </dialog>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="script.js"></script>
+    <script src="script.js?v=20261226-2"></script>
 
 </body>
 

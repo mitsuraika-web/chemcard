@@ -15,6 +15,30 @@ const SUPABASE_URL = "https://itoljitbusamycafwmps.supabase.co";
 
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_JFMVTNy1Yjcz4YHaB_go-g_VPFQTyXR";
 
+// Supabase возвращает ошибки почтовой авторизации в hash.
+// Очищаем только заведомо неуспешные переходы, не трогая действующие
+// access_token, refresh_token, PKCE code и обычные якоря страницы.
+function consumeAuthErrorFragment() {
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    if (!params.has("error") ||
+        (!params.has("error_code") && !params.has("error_description")) ||
+        ["access_token", "refresh_token", "code", "token", "token_hash"].some(key => params.has(key))) {
+        return null;
+    }
+
+    const error = { type: params.get("error"), code: params.get("error_code") };
+    for (const key of ["error", "error_code", "error_description", "sb"]) {
+        params.delete(key);
+    }
+    const remaining = params.toString();
+    const clean = window.location.pathname + window.location.search +
+        (remaining ? "#" + remaining : "");
+    window.history.replaceState(window.history.state, "", clean);
+    return error;
+}
+
+const authRedirectError = consumeAuthErrorFragment();
+
 const supabaseClient =
     window.supabase.createClient(
         SUPABASE_URL,
@@ -32,10 +56,39 @@ const authTitle = document.querySelector("#auth-title");
 const authSubmitButton = document.querySelector("#auth-submit-button");
 const authSwitchButton = document.querySelector("#auth-switch-button");
 const authMessage = document.querySelector("#auth-message");
+const authResendButton = document.querySelector("#auth-resend-button");
 
 let authMode = "login";
 
 let currentAuthSession = null;
+
+if (authRedirectError) {
+    authModal.classList.remove("hidden");
+    authMessage.textContent = authRedirectError.code === "otp_expired"
+        ? "Ссылка из письма устарела или уже использована. Если почта подтверждена, войдите. Иначе введите email и запросите новое письмо."
+        : "Не удалось подтвердить вход по ссылке. Попробуйте войти или запросить новое письмо.";
+    authResendButton.classList.remove("hidden");
+}
+
+authResendButton.addEventListener("click", async () => {
+    const email = document.querySelector("#auth-email").value.trim();
+    if (!email || !document.querySelector("#auth-email").checkValidity()) {
+        authMessage.textContent = "Введите корректный email.";
+        return;
+    }
+    authResendButton.disabled = true;
+    authMessage.textContent = "Отправляем письмо...";
+    try {
+        const { error } = await supabaseClient.auth.resend({ type: "signup", email });
+        authMessage.textContent = error
+            ? "Не удалось отправить письмо. Проверьте адрес и повторите попытку позже."
+            : "Запрос принят. Проверьте почту, включая папку «Спам».";
+    } catch {
+        authMessage.textContent = "Не удалось связаться с сервисом. Попробуйте позже.";
+    } finally {
+        authResendButton.disabled = false;
+    }
+});
 
 authButton.addEventListener("click", async () => {
     if (currentAuthSession) {
@@ -128,6 +181,7 @@ authSubmitButton.addEventListener("click", async () => {
 
         authMessage.textContent =
             "Регистрация выполнена! Проверьте почту для подтверждения.";
+        authResendButton.classList.remove("hidden");
     } else {
         const { error } = await supabaseClient.auth.signInWithPassword({
             email: email,
@@ -137,9 +191,13 @@ authSubmitButton.addEventListener("click", async () => {
         if (error) {
             authMessage.textContent =
                 "Ошибка: " + error.message;
+            if (error.code === "email_not_confirmed") {
+                authResendButton.classList.remove("hidden");
+            }
             return;
         }
 
+        authResendButton.classList.add("hidden");
         authMessage.textContent = "Вы вошли в аккаунт!";
         authModal.classList.add("hidden");
     }
@@ -357,6 +415,81 @@ function formatChemicalText(value = "") {
 }
 
 
+// Отдельная лупа: нажатие на неё не выбирает ответ и не переворачивает карточку.
+const imagePreviewDialog = document.querySelector("#image-preview");
+const imagePreviewImg = document.querySelector("#image-preview-img");
+const imagePreviewControls = document.querySelector("#image-preview-controls");
+const imagePreviewCount = document.querySelector("#image-preview-count");
+const imagePreviewPrev = document.querySelector("#image-preview-prev");
+const imagePreviewNext = document.querySelector("#image-preview-next");
+let previewImages = [];
+let previewIndex = 0;
+
+function renderPreviewImage() {
+    imagePreviewImg.src = previewImages[previewIndex];
+    imagePreviewControls.classList.toggle("hidden", previewImages.length < 2);
+    imagePreviewCount.textContent = (previewIndex + 1) + " / " + previewImages.length;
+    imagePreviewPrev.disabled = previewIndex === 0;
+    imagePreviewNext.disabled = previewIndex >= previewImages.length - 1;
+}
+
+function openImagePreview(element) {
+    previewImages = Array.from(element.querySelectorAll("img.rich-inline-image"), image => image.src);
+    if (!previewImages.length) return;
+    previewIndex = 0;
+    renderPreviewImage();
+    if (!imagePreviewDialog.open) imagePreviewDialog.showModal();
+}
+
+document.querySelector("#image-preview-close").addEventListener("click", () => imagePreviewDialog.close());
+imagePreviewPrev.addEventListener("click", () => {
+    if (previewIndex > 0) { previewIndex--; renderPreviewImage(); }
+});
+imagePreviewNext.addEventListener("click", () => {
+    if (previewIndex < previewImages.length - 1) { previewIndex++; renderPreviewImage(); }
+});
+imagePreviewDialog.addEventListener("click", event => {
+    if (event.target === imagePreviewDialog) imagePreviewDialog.close();
+});
+imagePreviewDialog.addEventListener("close", () => {
+    imagePreviewImg.removeAttribute("src");
+    previewImages = [];
+});
+
+function addImagePreviewButton(element, container = element) {
+    const images = element.querySelectorAll("img.rich-inline-image");
+    element.classList.toggle("has-study-images", images.length > 0);
+    if (!images.length) return;
+    images.forEach(image => { image.draggable = false; });
+    const zoom = document.createElement("button");
+    zoom.type = "button";
+    zoom.className = "image-zoom-button";
+    zoom.textContent = "🔍";
+    zoom.title = "Увеличить изображение";
+    zoom.setAttribute("aria-label", "Увеличить изображение");
+    zoom.draggable = false;
+    zoom.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        openImagePreview(element);
+    });
+    container.appendChild(zoom);
+}
+
+// Вариант ответа остаётся обычной кнопкой. Лупа находится рядом,
+// а не внутри кнопки, чтобы не нарушать HTML и выбор ответа.
+function appendStudyOption(container, button) {
+    if (!button.querySelector("img.rich-inline-image")) {
+        container.appendChild(button);
+        return;
+    }
+    const wrapper = document.createElement("div");
+    wrapper.className = "study-option-wrap";
+    wrapper.appendChild(button);
+    addImagePreviewButton(button, wrapper);
+    container.appendChild(wrapper);
+}
+
 function setRichTextContent(element, value = "") {
     const stringValue = String(value);
 
@@ -369,6 +502,9 @@ function setRichTextContent(element, value = "") {
         element.replaceChildren(content);
     } else {
         element.innerHTML = formatChemicalText(stringValue);
+    }
+    if (element.matches(".matching-term, .matching-answer, .grouping-item, .grouping-target-title, .flashcard-term, .flashcard-answer, .quiz-term, .test-term")) {
+        addImagePreviewButton(element);
     }
 }
 
@@ -3227,7 +3363,7 @@ function showQuizQuestion() {
                 }
             );
 
-            quizOptions.appendChild(button);
+            appendStudyOption(quizOptions, button);
         }
     );
 
@@ -3912,9 +4048,7 @@ function showTestOptions() {
             );
 
 
-            testOptions.appendChild(
-                button
-            );
+            appendStudyOption(testOptions, button);
 
         }
     );
