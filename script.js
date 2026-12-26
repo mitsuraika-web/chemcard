@@ -3688,6 +3688,32 @@ let testMode = "choice";
 let testSetSnapshot = null;
 let testPracticeAttempt = null;
 let testFinishHandled = false;
+let testRunEpoch = 0;
+let testServer = null;
+let testResponses = [];
+const testStartStatus = document.querySelector("#test-start-status");
+
+function setTestStartStatus(message, kind = "") {
+    testStartStatus.textContent = message;
+    testStartStatus.dataset.kind = kind;
+}
+function setTestStarting(value) {
+    startTestButton.disabled = value;
+    document.querySelectorAll('input[name="test-mode"]').forEach(radio => radio.disabled = value);
+}
+function serverTestError(error) {
+    if (error?.code === "40001") return "Набор изменился во время теста. Начни тест заново.";
+    if (["PGRST202", "42883", "42703"].includes(error?.code)) return "Сервер проверки ещё не подключён. Сообщи преподавателю.";
+    if (error?.code === "42501") return "Нет доступа к тесту. Проверь вход в аккаунт.";
+    if (error?.code === "22023") return "Не удалось проверить этот набор. Проверь содержимое карточек и способ ответа.";
+    return "Не удалось связаться с сервером. Попробуй ещё раз.";
+}
+function normalizeSubmittedTestAnswer(value) {
+    const from = "₀₁₂₃₄₅₆₇₈₉⁰¹²³⁴⁵⁶⁷⁸⁹₊₋⁺⁻";
+    const to = "01234567890123456789+-+-";
+    return Array.from(String(value), c => from.includes(c) ? to[from.indexOf(c)] : c).join("")
+        .replace(/\^([0-9]+[+-])/g, "$1").toLowerCase().replace(/\s+/g, "");
+}
 
 
 // ========================================
@@ -3734,6 +3760,11 @@ document.querySelectorAll(".mode-card").forEach(
                 testSetSnapshot = { id: set.id ?? null, title: String(set.title || "Набор") };
                 testPracticeAttempt = null;
                 testFinishHandled = false;
+                testRunEpoch++;
+                testServer = null;
+                testResponses = [];
+                setTestStartStatus("");
+                setTestStarting(false);
 
                 // Начинаем новый тест
                 testIndex = 0;
@@ -3745,7 +3776,7 @@ document.querySelectorAll(".mode-card").forEach(
 
                 // Перемешиваем вопросы
                 testCards =
-                    shuffleArray(set.cards);
+                    shuffleArray(set.cards.map((card, sourceIndex) => ({ ...card, sourceIndex })));
 
 
                 // Показываем страницу теста
@@ -3822,33 +3853,55 @@ document.querySelectorAll(
 // НАЧАТЬ ТЕСТ
 // ========================================
 
-startTestButton.addEventListener(
-    "click",
-    function() {
-
-        if (!testCards.length || !testSetSnapshot) return;
-        testPracticeAttempt = window.ChemcardStudent?.startAttempt(
-            testSetSnapshot, testMode, testCards.length
-        ) ?? null;
-        testFinishHandled = false;
-
-        testSetup.classList.add(
-            "hidden"
-        );
-
-        testContent.classList.remove(
-            "hidden"
-        );
-
-        testResult.classList.add(
-            "hidden"
-        );
-
-
+startTestButton.addEventListener("click", async function() {
+    if (!testCards.length || !testSetSnapshot || startTestButton.disabled) return;
+    const epoch = ++testRunEpoch;
+    const snapshot = testSetSnapshot;
+    const userId = currentAuthSession?.user?.id ?? null;
+    const mode = testMode;
+    const active = () => epoch === testRunEpoch && !authReloadPending &&
+        userId === (currentAuthSession?.user?.id ?? null);
+    testServer = null;
+    testResponses = [];
+    testPracticeAttempt = null;
+    testFinishHandled = false;
+    setTestStarting(true);
+    setTestStartStatus("");
+    try {
+        if (userId && snapshot.id != null) {
+            setTestStartStatus("Загружаем актуальные карточки…");
+            const {data, error} = await supabaseClient.rpc("chemcard_test_material", {p_set_ref: String(snapshot.id)});
+            if (!active()) return;
+            if (error) { setTestStartStatus(serverTestError(error), "error"); return; }
+            if (!Array.isArray(data?.cards) || !data.cards.length || typeof data.revision !== "string") {
+                setTestStartStatus("Набор недоступен.", "error"); return;
+            }
+            if (mode === "input" && data.cards.some(card => !card.input_key)) {
+                setTestStartStatus("В наборе есть ответы только в виде изображений. Выбери варианты ответа.", "error"); return;
+            }
+            testCards = shuffleArray(data.cards.map((card, sourceIndex) => ({...card, sourceIndex})));
+            testServer = Object.freeze({attemptId: crypto.randomUUID(), setRef: String(snapshot.id), mode, revision: data.revision, userId});
+            testSetTitle.textContent = "📝 " + String(data.title || snapshot.title);
+        } else {
+            if (mode === "input" && testCards.some(card => !normalizeTestAnswer(card.answer))) {
+                setTestStartStatus("В наборе есть ответы только в виде изображений. Выбери варианты ответа.", "error"); return;
+            }
+            testPracticeAttempt = window.ChemcardStudent?.startAttempt(snapshot, mode, testCards.length) ?? null;
+        }
+        testMode = mode;
+        testIndex = 0;
+        testScore = 0;
+        testSetup.classList.add("hidden");
+        testContent.classList.remove("hidden");
+        testResult.classList.add("hidden");
+        setTestStartStatus("");
         showTestQuestion();
-
+    } catch (error) {
+        if (active()) setTestStartStatus(serverTestError(error), "error");
+    } finally {
+        if (active()) setTestStarting(false);
     }
-);
+});
 
 
 // ========================================
@@ -3988,7 +4041,7 @@ function showTestOptions() {
 
     // Убираем дубликаты
     const uniqueAnswers =
-        [...new Set(otherAnswers)];
+        [...new Set(otherAnswers)].filter(answer => answer !== correctAnswer);
 
 
     // Перемешиваем
@@ -4132,15 +4185,12 @@ function checkTestInput() {
 
 
     const userAnswer =
-        normalizeTestAnswer(
-            testAnswerInput.value
-        );
+        testServer ? normalizeSubmittedTestAnswer(testAnswerInput.value) :
+            normalizeTestAnswer(testAnswerInput.value);
 
 
     const correctAnswer =
-        normalizeTestAnswer(
-            currentCard.answer
-        );
+        testServer ? currentCard.input_key : normalizeTestAnswer(currentCard.answer);
 
 
     // Пустое поле
@@ -4155,6 +4205,7 @@ function checkTestInput() {
     }
 
 
+    if (testServer) testResponses[currentCard.sourceIndex] = testAnswerInput.value;
     testAnswered = true;
 
 
@@ -4337,6 +4388,7 @@ testNextButton.addEventListener(
 
                 const correctAnswer =
                     currentCard.answer;
+                if (testServer) testResponses[currentCard.sourceIndex] = testSelectedAnswer;
 
 
                 // Засчитываем ответ только сейчас
@@ -4397,6 +4449,57 @@ testNextButton.addEventListener(
 function showTestResult() {
     if (testFinishHandled || !testCards.length) return;
     testFinishHandled = true;
+    if (testServer) { void submitServerTest(); return; }
+    renderTestResult(false);
+}
+
+async function submitServerTest() {
+    const server = testServer, epoch = testRunEpoch;
+    const answers = Array.from(testResponses);
+    const active = () => epoch === testRunEpoch && !authReloadPending && currentAuthSession?.user?.id === server.userId;
+    testContent.classList.add("hidden");
+    testResult.classList.remove("hidden");
+    testResult.innerHTML = `<div class="test-result-card">
+        <h2>Проверяем ответы</h2>
+        <p class="test-save-status" id="server-test-status" role="status">Отправляем ответы на сервер…</p>
+        <div class="test-save-actions">
+            <button class="secondary-button hidden" id="server-test-retry" type="button">Повторить</button>
+            <button class="secondary-button" id="server-test-return" type="button">Вернуться к набору</button>
+        </div>
+    </div>`;
+    const status = testResult.querySelector("#server-test-status"), retry = testResult.querySelector("#server-test-retry");
+    let submitting = false, saved = false;
+    testResult.querySelector("#server-test-return").addEventListener("click", () => {
+        testPage.classList.add("hidden"); setPage.classList.remove("hidden"); resetTestPage();
+    });
+    async function send() {
+        if (!active() || submitting || saved) return;
+        submitting = true; retry.classList.add("hidden");
+        status.textContent = "Проверяем ответы на сервере…"; status.dataset.kind = "";
+        try {
+            const {data, error} = await supabaseClient.rpc("chemcard_grade_test", {
+                p_attempt_id: server.attemptId, p_set_ref: server.setRef, p_mode: server.mode,
+                p_revision: server.revision, p_answers: answers
+            });
+            if (!active()) return;
+            if (error) throw error;
+            if (data?.id !== server.attemptId || !Number.isInteger(data.correct_count) ||
+                data.question_count !== testCards.length || data.correct_count < 0 || data.correct_count > data.question_count) {
+                throw new Error("Invalid server result");
+            }
+            saved = true; testScore = data.correct_count;
+            renderTestResult(true);
+        } catch (error) {
+            if (!active()) return;
+            status.textContent = serverTestError(error); status.dataset.kind = "error";
+            if (!["40001", "22023", "42501"].includes(error?.code)) retry.classList.remove("hidden");
+        } finally { submitting = false; }
+    }
+    retry.addEventListener("click", send);
+    await send();
+}
+
+function renderTestResult(serverSaved) {
 
     testContent.classList.add(
         "hidden"
@@ -4542,7 +4645,16 @@ function showTestResult() {
     `;
 
 
-    if (window.ChemcardStudent) {
+    if (serverSaved) {
+        const status = testResult.querySelector("#test-save-status");
+        status.textContent = "Результат проверен и сохранён.";
+        status.dataset.kind = "success";
+        const profileButton = testResult.querySelector("#test-open-profile");
+        if (window.ChemcardStudent) {
+            profileButton.classList.remove("hidden");
+            profileButton.addEventListener("click", window.ChemcardStudent.openProfile);
+        }
+    } else if (window.ChemcardStudent) {
         window.ChemcardStudent.finishAttempt(testPracticeAttempt, testScore, testResult);
     } else {
         testResult.querySelector("#test-save-status").textContent =
@@ -4576,6 +4688,11 @@ function showTestResult() {
 // ========================================
 
 function resetTestPage() {
+    testRunEpoch++;
+    testServer = null;
+    testResponses = [];
+    setTestStartStatus("");
+    setTestStarting(false);
     testPracticeAttempt = null;
     testSetSnapshot = null;
     testFinishHandled = false;

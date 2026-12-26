@@ -163,7 +163,8 @@
             formatDate(row.completed_at) + " · " +
             (row.test_mode === "input" ? "Ввод ответа" : "Выбор ответа")));
         details.append(el("p", "student-attempt-score",
-            row.correct_count + " из " + row.question_count + " правильных"));
+            row.correct_count + " из " + row.question_count + " правильных" +
+            (row.server_checked ? " · Проверено сервером" : "")));
         const result = el("div", "student-attempt-percent", percent + "%");
         result.dataset.level = percent >= 80 ? "high" : percent >= 40 ? "medium" : "low";
         item.append(details, result);
@@ -183,7 +184,7 @@
         writeStatus(historyStatus, "Загрузка результатов…");
         try {
             const { data, error, count } = await client.from(ATTEMPT_TABLE)
-                .select("id,set_title,test_mode,correct_count,question_count,completed_at", { count: "exact" })
+                .select("id,set_title,test_mode,correct_count,question_count,completed_at,server_checked", { count: "exact" })
                 .eq("user_id", id)
                 .order("completed_at", { ascending: false })
                 .order("id", { ascending: false })

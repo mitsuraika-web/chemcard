@@ -53,7 +53,7 @@
     }
     function errorText(error) {
         if (error?.code === "42501") return "Нет доступа к журналу. Войди в аккаунт преподавателя.";
-        if (["PGRST202", "42883"].includes(error?.code)) return "Журнал ещё не подключён. Выполни SQL для второго этапа в Supabase.";
+        if (["PGRST202", "42883"].includes(error?.code)) return "Журнал ещё не подключён. Выполни SQL для четвёртого этапа в Supabase.";
         return "Не удалось загрузить результаты. Попробуй обновить журнал.";
     }
     async function loadSets() {
@@ -99,6 +99,7 @@
         const badge = node("span", "teacher-percent", value + "%");
         badge.dataset.level = value >= 80 ? "high" : value >= 40 ? "medium" : "low";
         score.append(badge, node("span", "teacher-detail", row.correct_count + " / " + row.question_count));
+        score.append(node("span", row.server_checked ? "teacher-detail checked-score" : "teacher-detail", row.server_checked ? "Проверено" : "До обновления"));
         tr.append(student, set, dateCell, score);
         return tr;
     }
@@ -118,10 +119,8 @@
         updatePagination();
         try {
             const params = { p_search: query, p_set_ref: setRef, p_offset: offset, p_limit: PAGE_SIZE };
-            if (groupRef) params.p_group_id = groupRef;
-            const { data, error } = await client.rpc(
-                groupRef ? "chemcard_teacher_results_grouped" : "chemcard_teacher_results", params
-            );
+            params.p_group_id = groupRef || null;
+            const { data, error } = await client.rpc("chemcard_teacher_results_checked", params);
             if (!current(user, gen) || token !== request) return;
             if (error) { total = 0; message(errorText(error), "error"); return; }
             const results = Array.isArray(data) ? data : [];
