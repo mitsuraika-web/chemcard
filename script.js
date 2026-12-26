@@ -149,6 +149,8 @@ function updateAuthButton(session) {
     authInitialized = true;
     currentAuthSession = session;
     window.ChemcardStudent?.onAuthChange(session);
+    window.ChemcardTeacher?.onAuthChange(session);
+    window.ChemcardGroups?.onAuthChange(session);
     authButton.textContent = session ? "Выйти" : "Войти";
 
     if (!initial && previousId !== nextId) {
@@ -937,6 +939,8 @@ async function refreshFolderData() {
     if (authReloadPending || userId !== (currentAuthSession?.user?.id ?? null)) return;
     savedFolders = folders;
     currentUserIsAuthor = isAuthor;
+    window.ChemcardTeacher?.setAuthorStatus(isAuthor);
+    window.ChemcardGroups?.setAuthorStatus(isAuthor);
     renderSets();
 }
 

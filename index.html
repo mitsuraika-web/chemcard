@@ -14,7 +14,7 @@
 
     <link
         rel="stylesheet"
-        href="style.css?v=20261226-3"
+        href="style.css?v=20261227-6"
     >
 
     <style>
@@ -99,6 +99,8 @@
         </div>
 
         <div class="header-actions">
+            <button id="groups-button" class="profile-button hidden" type="button">Учебные группы</button>
+            <button id="teacher-dashboard-button" class="profile-button teacher-button hidden" type="button">Журнал результатов</button>
             <button id="student-profile-button" class="profile-button hidden" type="button">Мой профиль</button>
             <button id="auth-button" class="auth-button" type="button">Войти</button>
         </div>
@@ -1027,6 +1029,7 @@
                     <button class="create-button" id="student-profile-save" type="submit">Сохранить</button>
                 </div>
             </form>
+            <p class="student-subtitle student-privacy-note">Преподаватель увидит это имя и результат, если ты пройдёшь тест по его авторскому набору.</p>
             <p id="student-profile-status" class="student-status" role="status"></p>
         </section>
         <section class="student-history" aria-labelledby="student-history-title">
@@ -1040,6 +1043,97 @@
             <p id="student-history-status" class="student-status" role="status"></p>
             <div id="student-history-list" class="student-history-list"></div>
             <button id="student-history-more" class="secondary-button hidden" type="button">Показать ещё</button>
+        </section>
+    </dialog>
+
+    <!-- Журнал преподавателя: только результаты по собственным авторским наборам. -->
+    <dialog id="teacher-dashboard" class="student-profile teacher-dashboard" aria-labelledby="teacher-dashboard-title">
+        <div class="student-profile-header teacher-heading">
+            <div>
+                <h2 id="teacher-dashboard-title">Журнал результатов</h2>
+                <p class="student-subtitle">Тесты по твоим авторским наборам</p>
+            </div>
+            <button id="teacher-close" class="student-dialog-close" type="button" aria-label="Закрыть журнал">×</button>
+        </div>
+        <aside class="teacher-notice">Баллы из учебного тренажёра. Пока результаты не защищены серверной проверкой, не используй их как официальные оценки.</aside>
+        <form id="teacher-filters" class="teacher-filters">
+            <label for="teacher-search">Поиск ученика или набора
+                <input id="teacher-search" type="search" maxlength="100" placeholder="Имя, код или название">
+            </label>
+            <label for="teacher-set">Набор
+                <select id="teacher-set"><option value="">Все авторские наборы</option></select>
+            </label>
+            <label for="teacher-group">Группа
+                <select id="teacher-group"><option value="">Все ученики</option></select>
+            </label>
+            <button class="create-button" type="submit">Найти</button>
+        </form>
+        <div class="teacher-summary">
+            <div><h3>Попытки</h3><p id="teacher-count" class="student-subtitle">Загрузка…</p></div>
+            <button id="teacher-refresh" type="button" class="secondary-button student-small-button">Обновить</button>
+        </div>
+        <p id="teacher-status" class="student-status" role="status"></p>
+        <div id="teacher-table-wrap" class="teacher-table-wrap hidden">
+            <table class="teacher-table" aria-label="Результаты тестов">
+                <thead><tr><th scope="col">Ученик</th><th scope="col">Набор</th><th scope="col">Дата и время</th><th scope="col">Результат</th></tr></thead>
+                <tbody id="teacher-rows"></tbody>
+            </table>
+        </div>
+        <nav class="teacher-pagination" aria-label="Страницы результатов">
+            <button id="teacher-prev" class="secondary-button student-small-button" type="button" disabled>← Назад</button>
+            <span id="teacher-page" class="student-subtitle"></span>
+            <button id="teacher-next" class="secondary-button student-small-button" type="button" disabled>Далее →</button>
+        </nav>
+    </dialog>
+
+    <dialog id="groups-dialog" class="student-profile groups-dialog" aria-labelledby="groups-title">
+        <div class="student-profile-header">
+            <div><h2 id="groups-title">Учебные группы</h2><p class="student-subtitle">Объединяй учеников по классам и курсам</p></div>
+            <button class="student-dialog-close" id="groups-close" type="button" aria-label="Закрыть группы">×</button>
+        </div>
+        <p id="groups-status" class="student-status" role="status"></p>
+        <section id="groups-owner-panel" class="groups-section hidden">
+            <h3>Мои группы как преподавателя</h3>
+            <form id="groups-create" class="groups-inline">
+                <label>Название группы<input id="groups-name" type="text" maxlength="80" placeholder="Например, 1 курс — ХТ-101" required></label>
+                <button type="submit" class="create-button">Создать</button>
+            </form>
+            <div id="groups-manage" class="groups-manage hidden">
+                <label>Выбрать группу<select id="groups-select"></select></label>
+                <div class="groups-code-panel">
+                    <label>Код приглашения<input id="groups-code" readonly autocomplete="off" spellcheck="false"></label>
+                    <div class="groups-actions">
+                        <button id="groups-copy" type="button" class="secondary-button student-small-button">Копировать код</button>
+                        <button id="groups-rotate" type="button" class="secondary-button student-small-button">Сменить код</button>
+                    </div>
+                    <p class="student-subtitle">Отправь код своим ученикам. Смена кода не удаляет участников.</p>
+                </div>
+                <div class="groups-actions">
+                    <button id="groups-rename" type="button" class="secondary-button student-small-button">Переименовать</button>
+                    <button id="groups-delete" type="button" class="secondary-button student-small-button groups-danger">Удалить группу</button>
+                </div>
+                <div class="teacher-summary groups-roster-heading">
+                    <div><h3>Участники</h3><p id="groups-roster-count" class="student-subtitle"></p></div>
+                    <button id="groups-refresh" type="button" class="secondary-button student-small-button">Обновить</button>
+                </div>
+                <p id="groups-roster-status" class="student-status" role="status"></p>
+                <div id="groups-roster" class="groups-list"></div>
+                <nav class="teacher-pagination" aria-label="Страницы участников">
+                    <button id="groups-prev" type="button" class="secondary-button student-small-button" disabled>← Назад</button>
+                    <span id="groups-roster-page" class="student-subtitle"></span>
+                    <button id="groups-next" type="button" class="secondary-button student-small-button" disabled>Далее →</button>
+                </nav>
+            </div>
+        </section>
+        <section class="groups-section">
+            <h3>Присоединиться к группе</h3>
+            <p class="student-subtitle">Введи код преподавателя. Он увидит твоё имя из профиля и сможет отфильтровать результаты по группе.</p>
+            <form id="groups-join" class="groups-inline">
+                <label>Код группы<input id="groups-invite" type="text" maxlength="80" placeholder="Вставь код приглашения" autocomplete="off" spellcheck="false" required></label>
+                <button type="submit" class="create-button">Вступить</button>
+            </form>
+            <h3>Группы, в которых я состою</h3>
+            <div id="groups-memberships" class="groups-list"></div>
         </section>
     </dialog>
 
@@ -1060,8 +1154,10 @@
     </dialog>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="script.js?v=20261226-4"></script>
+    <script src="script.js?v=20261227-6"></script>
     <script src="student.js?v=20261226-3"></script>
+    <script src="teacher.js?v=20261227-6"></script>
+    <script src="groups.js?v=20261227-6"></script>
 
 </body>
 
