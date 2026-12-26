@@ -106,6 +106,7 @@ authButton.addEventListener("click", async () => {
 
 function updateAuthButton(session) {
     currentAuthSession = session;
+    window.ChemcardStudent?.onAuthChange(session);
 
     if (session) {
         authButton.textContent = "Выйти";
@@ -3685,6 +3686,9 @@ let testSelectedAnswer = null;
 let testCards = [];
 
 let testMode = "choice";
+let testSetSnapshot = null;
+let testPracticeAttempt = null;
+let testFinishHandled = false;
 
 
 // ========================================
@@ -3728,6 +3732,11 @@ document.querySelectorAll(".mode-card").forEach(
                     return;
                 }
 
+
+                // Сохраняем название и идентификатор набора на момент открытия.
+                testSetSnapshot = { id: set.id ?? null, title: String(set.title || "Набор") };
+                testPracticeAttempt = null;
+                testFinishHandled = false;
 
                 // Начинаем новый тест
                 testIndex = 0;
@@ -3819,6 +3828,12 @@ document.querySelectorAll(
 startTestButton.addEventListener(
     "click",
     function() {
+
+        if (!testCards.length || !testSetSnapshot) return;
+        testPracticeAttempt = window.ChemcardStudent?.startAttempt(
+            testSetSnapshot, testMode, testCards.length
+        ) ?? null;
+        testFinishHandled = false;
 
         testSetup.classList.add(
             "hidden"
@@ -4304,6 +4319,9 @@ testNextButton.addEventListener(
     "click",
     function() {
 
+        if (testFinishHandled || testContent.classList.contains("hidden")) return;
+        if (testMode === "input" && !testAnswered) return;
+
         // Для варианта с выбором ответа
         if (testMode === "choice") {
 
@@ -4380,6 +4398,8 @@ testNextButton.addEventListener(
 // ========================================
 
 function showTestResult() {
+    if (testFinishHandled || !testCards.length) return;
+    testFinishHandled = true;
 
     testContent.classList.add(
         "hidden"
@@ -4504,6 +4524,14 @@ function showTestResult() {
             </div>
 
 
+            <div id="test-save-panel" class="test-save-panel">
+                <p id="test-save-status" class="test-save-status" role="status"></p>
+                <div class="test-save-actions">
+                    <button id="test-save-retry" class="secondary-button hidden" type="button">Повторить сохранение</button>
+                    <button id="test-open-profile" class="secondary-button hidden" type="button">Мои результаты</button>
+                </div>
+            </div>
+
             <button
                 id="test-return-button"
                 class="create-button"
@@ -4516,6 +4544,13 @@ function showTestResult() {
 
     `;
 
+
+    if (window.ChemcardStudent) {
+        window.ChemcardStudent.finishAttempt(testPracticeAttempt, testScore, testResult);
+    } else {
+        testResult.querySelector("#test-save-status").textContent =
+            "История недоступна. Проверьте наличие файла student.js.";
+    }
 
     document
         .querySelector("#test-return-button")
@@ -4544,6 +4579,9 @@ function showTestResult() {
 // ========================================
 
 function resetTestPage() {
+    testPracticeAttempt = null;
+    testSetSnapshot = null;
+    testFinishHandled = false;
 
     testSetup.classList.remove(
         "hidden"

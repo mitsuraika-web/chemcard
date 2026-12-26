@@ -14,7 +14,7 @@
 
     <link
         rel="stylesheet"
-        href="style.css?v=20261226-2"
+        href="style.css?v=20261226-3"
     >
 
     <style>
@@ -98,13 +98,10 @@
             🧪 Химкарточки
         </div>
 
-        <button
-            id="auth-button"
-            class="auth-button"
-            type="button"
-        >
-            Войти
-        </button>
+        <div class="header-actions">
+            <button id="student-profile-button" class="profile-button hidden" type="button">Мой профиль</button>
+            <button id="auth-button" class="auth-button" type="button">Войти</button>
+        </div>
     </header>
 
 
@@ -1010,6 +1007,42 @@
     </div>
 </div>
 
+    <!-- Личный кабинет открыт поверх текущей страницы, не сбрасывает задания. -->
+    <dialog id="student-profile" class="student-profile" aria-labelledby="student-profile-title">
+        <div class="student-profile-header">
+            <div class="student-profile-heading">
+                <div class="student-avatar" aria-hidden="true" id="student-avatar">🧪</div>
+                <div>
+                    <h2 id="student-profile-title">Мой профиль</h2>
+                    <p id="student-profile-email" class="student-email"></p>
+                </div>
+            </div>
+            <button id="student-profile-close" class="student-dialog-close" type="button" aria-label="Закрыть профиль">×</button>
+        </div>
+        <section class="student-name-panel" aria-label="Настройки профиля">
+            <form id="student-profile-form">
+                <label for="student-display-name">Имя или псевдоним</label>
+                <div class="student-name-row">
+                    <input id="student-display-name" type="text" maxlength="60" autocomplete="nickname" placeholder="Как к тебе обращаться?">
+                    <button class="create-button" id="student-profile-save" type="submit">Сохранить</button>
+                </div>
+            </form>
+            <p id="student-profile-status" class="student-status" role="status"></p>
+        </section>
+        <section class="student-history" aria-labelledby="student-history-title">
+            <div class="student-history-heading">
+                <div>
+                    <h3 id="student-history-title">Мои результаты</h3>
+                    <p id="student-history-count" class="student-subtitle">Завершённые тесты</p>
+                </div>
+                <button id="student-history-refresh" class="secondary-button student-small-button" type="button">Обновить</button>
+            </div>
+            <p id="student-history-status" class="student-status" role="status"></p>
+            <div id="student-history-list" class="student-history-list"></div>
+            <button id="student-history-more" class="secondary-button hidden" type="button">Показать ещё</button>
+        </section>
+    </dialog>
+
     <!-- Просмотр изображений без изменения ответов и прогресса -->
     <dialog id="image-preview" class="image-preview" aria-labelledby="image-preview-title">
         <div class="image-preview-header">
@@ -1027,7 +1060,8 @@
     </dialog>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="script.js?v=20261226-2"></script>
+    <script src="script.js?v=20261226-3"></script>
+    <script src="student.js?v=20261226-3"></script>
 
 </body>
 
