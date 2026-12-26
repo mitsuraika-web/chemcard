@@ -2733,3 +2733,207 @@ sup {
 .flashcards-direction-button:active {
     transform: scale(0.98);
 }
+/* ========================================
+   АДАПТИВНАЯ РАЗМЕТКА (все режимы)
+   ======================================== */
+:root {
+    --page-gutter: clamp(12px, 2.4vw, 32px);
+    --card-gap: clamp(8px, 1.2vw, 16px);
+    --card-padding: clamp(8px, 1.4vw, 18px);
+    --study-width: 760px;
+}
+
+body { min-width: 0; }
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: clamp(10px, 1.5vw, 20px) var(--page-gutter);
+}
+.logo { font-size: clamp(18px, 2.4vw, 26px); min-width: 0; overflow-wrap: anywhere; }
+.auth-button { flex-shrink: 0; padding: 9px 14px; }
+main { width: 100%; max-width: 1200px; padding: clamp(12px, 2vw, 28px) var(--page-gutter); }
+.set-page-content { width: 100%; max-width: 1060px; padding: 0; min-width: 0; }
+#matching-page .set-page-content, #grouping-page .set-page-content { max-width: 1200px; }
+main h1 { font-size: clamp(24px, 3vw, 38px); line-height: 1.18; margin: 12px 0 8px; overflow-wrap: anywhere; }
+#selected-set-title { font-size: clamp(26px, 3.5vw, 42px); margin-top: 18px; }
+#selected-set-count { margin-bottom: 20px; }
+.hero { padding: clamp(28px, 6vh, 80px) 0; }
+.hero h1 { font-size: clamp(32px, 5vw, 48px); }
+.hero p { font-size: clamp(16px, 2vw, 20px); }
+.creator h1 { font-size: clamp(24px, 3vw, 36px); margin: 16px 0 24px; }
+.creator h2 { margin-top: 24px; }
+#sets-container { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--card-gap); }
+.set-item, .folder-tile, .mode-card, .card, .group-card { min-width: 0; overflow-wrap: anywhere; }
+.set-actions, .rich-text-toolbar { flex-wrap: wrap; }
+.modes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--card-gap); }
+.mode-card { padding: clamp(14px, 2.2vw, 28px); }
+.mode-icon { font-size: clamp(26px, 3.2vw, 38px); margin-bottom: 8px; }
+.mode-title { font-size: clamp(17px, 2vw, 22px); }
+.create-button, .secondary-button {
+    max-width: 100%;
+    padding: clamp(10px, 1.2vw, 15px) clamp(14px, 2vw, 26px);
+    font-size: clamp(15px, 1.5vw, 18px);
+    overflow-wrap: anywhere;
+}
+.card, .group-card { padding: clamp(12px, 2vw, 20px); }
+input, select, textarea, .rich-text-editor, .test-mode-option-content > div { min-width: 0; max-width: 100%; }
+.rich-inline-image { display: inline-block; max-width: 100%; height: auto; max-height: 240px; object-fit: contain; vertical-align: middle; }
+.flashcard-term, .flashcard-answer, .quiz-term, .test-term,
+.quiz-option, .test-option, .matching-term, .matching-answer, .matching-dropzone,
+.grouping-item, .grouping-target-title, .test-feedback, .card-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    white-space: pre-wrap;
+    line-height: 1.4;
+}
+.card-text { display: block; width: 100%; max-width: 100%; }
+#flashcards-progress, #quiz-progress, #test-progress, #matching-progress, #grouping-progress {
+    margin: 8px 0 12px;
+    text-align: center;
+}
+
+/* Обе стороны занимают одну ячейку, высота определяется более длинной
+   стороной. Анимация переворота сохраняется. */
+.flashcard {
+    max-width: var(--study-width);
+    height: auto;
+    margin: 12px auto;
+}
+.flashcard-inner {
+    display: grid;
+    height: auto;
+    min-height: clamp(180px, 43vh, 370px);
+}
+.flashcard-front, .flashcard-back {
+    position: relative;
+    grid-area: 1 / 1;
+    height: auto;
+    min-width: 0;
+    padding: clamp(14px, 3vw, 36px);
+}
+.flashcard-term, .flashcard-answer {
+    width: 100%;
+    font-size: clamp(19px, 2.8vw, 32px);
+}
+.flashcard-hint { margin: 10px 0; font-size: 14px; }
+.flashcard-controls { gap: var(--card-gap); margin: 12px auto 0; flex-wrap: wrap; }
+
+.quiz-question, .test-question {
+    max-width: var(--study-width);
+    padding: clamp(14px, 2.3vw, 28px);
+    margin: 12px auto var(--card-gap);
+}
+.quiz-question-label, .test-question-label { margin: 0 0 8px; }
+.quiz-term, .test-term { margin: 0; font-size: clamp(19px, 2.7vw, 30px); }
+.quiz-options, .test-options {
+    max-width: var(--study-width);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--card-gap);
+}
+.quiz-option, .test-option {
+    min-height: clamp(54px, 8vh, 76px);
+    padding: var(--card-padding);
+    font-size: clamp(15px, 1.7vw, 18px);
+}
+.quiz-next-button, .test-next-button { margin: 14px auto 0; }
+#test-setup { margin: 14px auto 0; }
+.test-mode-option-content { gap: 10px; padding: var(--card-padding); overflow-wrap: anywhere; }
+.test-mode-icon { flex-shrink: 0; }
+.test-input-area, .test-feedback { max-width: var(--study-width); }
+.quiz-result, .test-result-card, .matching-result-card, .grouping-result-card {
+    max-width: var(--study-width); margin: 18px auto; padding: clamp(16px, 3vw, 36px); overflow-wrap: anywhere;
+}
+.test-result-percent { font-size: clamp(42px, 7vw, 64px); }
+
+/* Вместо фиксированных 220 px — три гибкие колонки, с одинаковой
+   шириной ячейки ответа и карточки из банка. */
+.matching-game {
+    max-width: 1200px;
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+    gap: var(--card-gap);
+    margin: 12px auto 0;
+    --match-height: clamp(54px, 8.5vh, 80px);
+    --match-font: clamp(14px, 1.65vw, 18px);
+}
+.matching-terms, .matching-answers { min-width: 0; gap: var(--card-gap); }
+.matching-row {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--card-gap);
+    min-height: 0;
+}
+.matching-term, .matching-answer, .matching-dropzone {
+    width: 100%;
+    max-width: 100%;
+    min-height: var(--match-height);
+    padding: var(--card-padding);
+    font-size: var(--match-font);
+}
+.matching-dropzone { padding: 4px; cursor: pointer; }
+.matching-dropzone::before { content: "Помести ответ сюда"; font-size: clamp(12px, 1.5vw, 15px); }
+.matching-dropzone .matching-answer { min-height: 0; padding: 6px; }
+.matching-dropzone .matching-answer.matched { min-height: 0; border: 0; padding: 4px; }
+.matching-dropzone .matching-answer.wrong { padding: 6px; }
+.matching-answer.is-selected, .grouping-item.is-selected {
+    border-color: #4f46e5;
+    background: #eeedff;
+    box-shadow: 0 0 0 2px #c7c4ff;
+}
+.matching-term .rich-inline-image, .matching-answer .rich-inline-image,
+.grouping-item .rich-inline-image, .grouping-target-title .rich-inline-image { max-height: 130px; }
+
+/* Группы меняют число колонок, а карточки переносятся по ширине. */
+.grouping-items { margin: 12px auto 18px; gap: var(--card-gap); max-width: 100%; }
+.grouping-item { min-width: 0; max-width: 100%; min-height: 46px; padding: var(--card-padding); font-size: clamp(14px, 1.6vw, 17px); }
+.grouping-groups { gap: var(--card-gap); }
+.grouping-target { min-width: 0; min-height: 125px; padding: clamp(8px, 1.2vw, 14px); }
+.grouping-target h2 { font-size: clamp(16px, 2vw, 24px); margin: 0 0 8px; }
+.grouping-target-items { min-width: 0; min-height: 75px; padding: 7px; }
+.grouping-drop-hint { padding: 12px 4px !important; overflow-wrap: anywhere; }
+.grouping-target-items .grouping-item { min-width: 0; }
+.auth-modal { overflow: auto; padding: 12px; }
+.auth-box { max-height: calc(100dvh - 24px); overflow: auto; padding: clamp(16px, 4vw, 30px); }
+
+@media (max-width: 850px) {
+    .grouping-groups.grouping-count-7, .grouping-groups.grouping-count-8 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+@media (max-width: 600px) {
+    .matching-game { grid-template-columns: minmax(0, 1fr); --match-height: 54px; }
+    .matching-answers {
+        grid-row: 1;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
+    }
+    .matching-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grouping-groups, .grouping-groups.grouping-count-5, .grouping-groups.grouping-count-6,
+    .grouping-groups.grouping-count-7, .grouping-groups.grouping-count-8 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .test-input-area { flex-direction: column; }
+    .test-input-area button { width: 100%; }
+}
+@media (max-width: 420px) {
+    .modes-grid, .quiz-options, .test-options { grid-template-columns: minmax(0, 1fr); }
+    .grouping-target-items .grouping-item { width: 100%; }
+    .item-manage-panel { width: min(245px, calc(100vw - 52px)); }
+}
+@media (max-height: 620px) and (min-width: 601px) {
+    .flashcard-inner { min-height: clamp(150px, 38vh, 245px); }
+    .matching-game { --match-height: 48px; }
+    .matching-term, .matching-answer { padding: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .flashcard-inner { transition: none; }
+}
+.interaction-hint { text-align: center; color: #666; font-size: 13px; line-height: 1.4; margin: 6px 0 10px; }
+#matching-page:has(.matching-game.hidden) .interaction-hint,
+#grouping-page:has(.grouping-groups.hidden) .interaction-hint { display: none; }
+
+/* Состояния скрытия не должны перекрываться display:flex/grid. */
+#flashcards-direction-choice.hidden,
+.flashcard-controls.hidden { display: none; }

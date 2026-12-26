@@ -360,8 +360,16 @@ function formatChemicalText(value = "") {
 function setRichTextContent(element, value = "") {
     const stringValue = String(value);
 
-    element.innerHTML =
-        formatChemicalText(stringValue);
+    // В flex-карточках формулы должны быть единым текстовым блоком,
+    // иначе отдельные текстовые узлы, sub/sup и изображения разъезжаются.
+    if (element.matches(".matching-term, .matching-answer, .grouping-item")) {
+        const content = document.createElement("span");
+        content.className = "card-text";
+        content.innerHTML = formatChemicalText(stringValue);
+        element.replaceChildren(content);
+    } else {
+        element.innerHTML = formatChemicalText(stringValue);
+    }
 }
 
 
@@ -1911,7 +1919,7 @@ function renderSets() {
     );
     if (visibleFolders.length) {
         const folderGrid = document.createElement("div");
-        folderGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:16px;";
+        folderGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:10px;margin-bottom:16px;";
         visibleFolders.forEach(folder => {
             const tile = document.createElement("div");
             tile.className = "folder-tile";
@@ -5122,7 +5130,7 @@ function handleMatchingDrop(
         );
 
 
-    if (!answer) {
+    if (!answer || answer.classList.contains("matched")) {
         return;
     }
 
@@ -5854,7 +5862,7 @@ function showGroupingGame() {
                     <div
                         class="grouping-drop-hint"
                     >
-                        Перетащи элементы сюда
+                        Помести элементы сюда
                     </div>
                 </div>
 
@@ -5932,7 +5940,7 @@ function showGroupingGame() {
                         );
 
 
-                    if (!card) {
+                    if (!card || card.classList.contains("grouping-correct")) {
                         return;
                     }
 
@@ -6204,3 +6212,41 @@ function resetGroupingPage() {
         .add("hidden");
 
 }
+// Выбор касанием/кликом — альтернативный способ перетаскивания.
+// Использует существующую обработку drop, поэтому логика проверки не меняется.
+function enableCardSelection(page, cardSelector, targetSelector, doneClass, dataKey) {
+    let selected = null;
+    function clearSelection() {
+        if (selected) {
+            selected.classList.remove("is-selected");
+            selected = null;
+        }
+    }
+    page.addEventListener("dragstart", clearSelection);
+    page.addEventListener("click", (event) => {
+        const card = event.target.closest(cardSelector);
+        const target = event.target.closest(targetSelector);
+        if (selected && !page.contains(selected)) clearSelection();
+        if (card && !card.classList.contains(doneClass) && !(target && selected && selected !== card)) {
+            const wasSelected = selected === card;
+            clearSelection();
+            if (!wasSelected) {
+                selected = card;
+                card.classList.add("is-selected");
+            }
+            return;
+        }
+        if (!target || !selected || selected.classList.contains(doneClass)) return;
+        if (target.classList.contains("matched")) return;
+        const value = selected.dataset[dataKey];
+        clearSelection();
+        const drop = new Event("drop", { bubbles: true, cancelable: true });
+        Object.defineProperty(drop, "dataTransfer", {
+            value: { getData: (type) => type === "text/plain" ? value : "" }
+        });
+        target.dispatchEvent(drop);
+    });
+}
+
+enableCardSelection(matchingPage, ".matching-answer", ".matching-dropzone", "matched", "cardIndex");
+enableCardSelection(groupingPage, ".grouping-item", ".grouping-target-items", "grouping-correct", "itemId");
