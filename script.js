@@ -61,6 +61,43 @@ const authResendButton = document.querySelector("#auth-resend-button");
 let authMode = "login";
 
 let currentAuthSession = null;
+let authInitialized = false;
+let authReloadPending = false;
+
+// Только гостевые наборы остаются на устройстве. Облачные данные
+// каждый раз получаем заново с учётом прав текущего аккаунта.
+function isLocalOnlySet(set) {
+    return !!set && typeof set === "object" && set.id == null &&
+        set.owner_id == null && !set.is_author;
+}
+
+let setsInMemory = [];
+try {
+    const stored = JSON.parse(localStorage.getItem("chemSets") || "[]");
+    setsInMemory = Array.isArray(stored) ? stored.filter(isLocalOnlySet) : [];
+    localStorage.setItem("chemSets", JSON.stringify(setsInMemory));
+} catch (error) {
+    console.warn("Не удалось прочитать или очистить локальные наборы:", error);
+}
+
+function readSets() {
+    return setsInMemory.slice();
+}
+
+function writeSets(sets) {
+    if (authReloadPending) return;
+    setsInMemory = sets.slice();
+    try {
+        localStorage.setItem("chemSets", JSON.stringify(sets.filter(isLocalOnlySet)));
+    } catch (error) {
+        console.warn("Не удалось сохранить локальные наборы:", error);
+    }
+}
+
+function canEditSet(set) {
+    return isLocalOnlySet(set) || (!!set?.id &&
+        !!currentAuthSession && set.owner_id === currentAuthSession.user.id);
+}
 
 if (authRedirectError) {
     authModal.classList.remove("hidden");
@@ -105,23 +142,36 @@ authButton.addEventListener("click", async () => {
 // ========================================
 
 function updateAuthButton(session) {
+    if (authReloadPending) return;
+    const previousId = currentAuthSession?.user?.id ?? null;
+    const nextId = session?.user?.id ?? null;
+    const initial = !authInitialized;
+    authInitialized = true;
     currentAuthSession = session;
     window.ChemcardStudent?.onAuthChange(session);
+    authButton.textContent = session ? "Выйти" : "Войти";
 
-    if (session) {
-        authButton.textContent = "Выйти";
-    } else {
-        authButton.textContent = "Войти";
+    if (!initial && previousId !== nextId) {
+        authReloadPending = true;
+        setsInMemory = setsInMemory.filter(isLocalOnlySet);
+        // Смена аккаунта сбрасывает открытые карточки, редактор и тесты.
+        document.querySelectorAll("main").forEach(page => page.classList.add("hidden"));
+        window.location.reload();
+        return;
+    }
+
+    if (initial) {
+        // Запросы Supabase не выполняются внутри callback авторизации.
+        setTimeout(() => {
+            if (authReloadPending) return;
+            void syncSetsFromSupabase();
+            void refreshFolderData();
+        }, 0);
     }
 }
 
-supabaseClient.auth.getSession().then(({ data }) => {
-    updateAuthButton(data.session);
-});
-
 supabaseClient.auth.onAuthStateChange((_event, session) => {
     updateAuthButton(session);
-    setTimeout(() => refreshFolderData(), 0);
 });
 
 authCloseButton.addEventListener("click", () => {
@@ -870,18 +920,23 @@ async function loadFoldersFromSupabase() {
 }
 
 async function refreshFolderData() {
-    savedFolders = await loadFoldersFromSupabase();
+    if (authReloadPending) return;
+    const userId = currentAuthSession?.user?.id ?? null;
+    const folders = await loadFoldersFromSupabase();
+    if (authReloadPending || userId !== (currentAuthSession?.user?.id ?? null)) return;
 
-    if (currentAuthSession) {
+    let isAuthor = false;
+    if (userId) {
         const { data, error } = await supabaseClient
             .from("author_users")
             .select("user_id")
-            .eq("user_id", currentAuthSession.user.id)
+            .eq("user_id", userId)
             .maybeSingle();
-        currentUserIsAuthor = !error && !!data;
-    } else {
-        currentUserIsAuthor = false;
+        isAuthor = !error && !!data;
     }
+    if (authReloadPending || userId !== (currentAuthSession?.user?.id ?? null)) return;
+    savedFolders = folders;
+    currentUserIsAuthor = isAuthor;
     renderSets();
 }
 
@@ -976,11 +1031,11 @@ async function moveSetToFolder(set, folderId) {
         return;
     }
 
-    const localSets = JSON.parse(localStorage.getItem("chemSets")) || [];
+    const localSets = readSets();
     const localIndex = localSets.findIndex(item => item.id === set.id);
     if (localIndex !== -1) {
         localSets[localIndex].folder_id = newFolderId;
-        localStorage.setItem("chemSets", JSON.stringify(localSets));
+        writeSets(localSets);
     }
     await syncSetsFromSupabase();
 }
@@ -1588,14 +1643,15 @@ async function saveSetData(setData) {
         data: { session }
     } = await supabaseClient.auth.getSession();
 
+    if (authReloadPending ||
+        (session?.user?.id ?? null) !== (currentAuthSession?.user?.id ?? null)) return;
+
     // Если пользователь не вошёл —
     // пока сохраняем набор только локально
     if (!session) {
 
         const savedSets =
-            JSON.parse(
-                localStorage.getItem("chemSets")
-            ) || [];
+            readSets();
 
         if (
             editingSetIndex !== null &&
@@ -1615,10 +1671,7 @@ async function saveSetData(setData) {
             );
         }
 
-        localStorage.setItem(
-            "chemSets",
-            JSON.stringify(savedSets)
-        );
+        writeSets(savedSets);
 
         editingSetIndex = null;
 
@@ -1724,9 +1777,7 @@ async function saveSetData(setData) {
     } else {
 
         const savedSets =
-            JSON.parse(
-                localStorage.getItem("chemSets")
-            ) || [];
+            readSets();
 
         const oldSet =
             savedSets[editingSetIndex];
@@ -1785,16 +1836,17 @@ async function saveSetData(setData) {
     // ========================================
 
     const localSets =
-        JSON.parse(
-            localStorage.getItem("chemSets")
-        ) || [];
+        readSets();
 
+
+    if (authReloadPending || session.user.id !== currentAuthSession?.user?.id) return;
 
     const localSet = {
         id: savedCloudSet.id,
         title: savedCloudSet.title,
         type: savedCloudSet.type,
-        ...(savedCloudSet.data || {}),
+        cards: Array.isArray(savedCloudSet.data?.cards) ? savedCloudSet.data.cards : [],
+        groups: Array.isArray(savedCloudSet.data?.groups) ? savedCloudSet.data.groups : [],
         owner_id: savedCloudSet.owner_id,
         is_author: savedCloudSet.is_author,
         folder_id: savedCloudSet.folder_id || null
@@ -1824,10 +1876,7 @@ async function saveSetData(setData) {
     }
 
 
-    localStorage.setItem(
-        "chemSets",
-        JSON.stringify(localSets)
-    );
+    writeSets(localSets);
 
 
     // ========================================
@@ -1912,7 +1961,8 @@ async function loadSetsFromSupabase() {
             id: row.id,
             title: row.title,
             type: row.type,
-            ...(row.data || {}),
+            cards: Array.isArray(row.data?.cards) ? row.data.cards : [],
+            groups: Array.isArray(row.data?.groups) ? row.data.groups : [],
             owner_id: row.owner_id,
             is_author: row.is_author,
             folder_id: row.folder_id || null
@@ -1926,48 +1976,24 @@ async function loadSetsFromSupabase() {
 // ========================================
 
 async function syncSetsFromSupabase() {
+    if (authReloadPending) return;
+    const userId = currentAuthSession?.user?.id ?? null;
+    const cloudSets = await loadSetsFromSupabase();
+    if (!cloudSets || authReloadPending ||
+        userId !== (currentAuthSession?.user?.id ?? null)) return;
 
-    const cloudSets =
-        await loadSetsFromSupabase();
-
-    if (!cloudSets) {
-        return;
-    }
-
-    const localSets =
-        JSON.parse(
-            localStorage.getItem("chemSets")
-        ) || [];
-
-
-    cloudSets.forEach(function(cloudSet) {
-
-        const existingIndex =
-            localSets.findIndex(function(localSet) {
-                return localSet.id === cloudSet.id;
-            });
-
-
-        if (existingIndex === -1) {
-
-            localSets.push(cloudSet);
-
-        } else {
-
-            localSets[existingIndex] =
-                cloudSet;
-
+    const byId = new Map(cloudSets.map(set => [set.id, set]));
+    const merged = [];
+    for (const set of readSets()) {
+        if (isLocalOnlySet(set)) {
+            merged.push(set);
+        } else if (byId.has(set.id)) {
+            merged.push(byId.get(set.id));
+            byId.delete(set.id);
         }
-
-    });
-
-
-    localStorage.setItem(
-        "chemSets",
-        JSON.stringify(localSets)
-    );
-
-
+    }
+    merged.push(...byId.values());
+    writeSets(merged);
     renderSets();
 }
 
@@ -2012,9 +2038,7 @@ function renderSets() {
     // ========================================
 
     const savedSets =
-        JSON.parse(
-            localStorage.getItem("chemSets")
-        ) || [];
+        readSets();
 
     foldersContainer.innerHTML = "";
 
@@ -2176,9 +2200,7 @@ function renderSets() {
             // ========================================
 
             setElement.innerHTML = `
-                <h3>
-                    ${set.title}
-                </h3>
+                <h3></h3>
 
                 ${
                     set.is_author
@@ -2209,6 +2231,7 @@ function renderSets() {
 
 
 const setTitle = setElement.querySelector("h3");
+setTitle.textContent = String(set.title ?? "");
 const setTitleKey = "set:" + (set.id || set.title);
 applyTitleSize(setTitle, setTitleKey, 22);
 
@@ -2249,7 +2272,7 @@ setElement.appendChild(setMenu.details);
 
 // Авторский набор можно удалить
 // только его владельцу
-if (!set.is_author || (currentAuthSession && set.owner_id === currentAuthSession.user.id)) {
+if (canEditSet(set)) {
 
     deleteButton.addEventListener(
         "click",
@@ -2258,7 +2281,7 @@ if (!set.is_author || (currentAuthSession && set.owner_id === currentAuthSession
             const set =
                 savedSets[index];
 
-            if (!set) {
+            if (!set || !canEditSet(set) || authReloadPending) {
                 return;
             }
 
@@ -2296,10 +2319,7 @@ if (!set.is_author || (currentAuthSession && set.owner_id === currentAuthSession
             );
 
 
-            localStorage.setItem(
-                "chemSets",
-                JSON.stringify(savedSets)
-            );
+            writeSets(savedSets);
 
 
             renderSets();
@@ -2324,10 +2344,7 @@ if (!set.is_author || (currentAuthSession && set.owner_id === currentAuthSession
                 "click",
                 function() {
 
-                    const canEditThisSet =
-                        !set.is_author ||
-                        (currentAuthSession &&
-                         set.owner_id === currentAuthSession.user.id);
+                    const canEditThisSet = canEditSet(set);
 
                     editSetButton.classList.toggle("hidden", !canEditThisSet);
 
@@ -2479,8 +2496,7 @@ if (!set.is_author || (currentAuthSession && set.owner_id === currentAuthSession
 // ПОКАЗЫВАЕМ НАБОРЫ ПРИ ЗАПУСКЕ
 // ========================================
 
-syncSetsFromSupabase();
-refreshFolderData();
+renderSets();
 
 // ========================================
 // НАЗАД СО СТРАНИЦЫ НАБОРА
@@ -2520,11 +2536,7 @@ editSetButton.addEventListener(
 
 
         const savedSets =
-            JSON.parse(
-                localStorage.getItem(
-                    "chemSets"
-                )
-            ) || [];
+            readSets();
 
 
         const set =
@@ -2537,9 +2549,8 @@ editSetButton.addEventListener(
             return;
         }
 
-        if (set.is_author &&
-            (!currentAuthSession || set.owner_id !== currentAuthSession.user.id)) {
-            alert("Редактировать этот авторский набор может только его владелец.");
+        if (!canEditSet(set)) {
+            alert("Редактировать этот набор может только его владелец.");
             return;
         }
 
@@ -2723,9 +2734,7 @@ document.querySelectorAll(".mode-card").forEach(
                 }
 
                 const savedSets =
-                    JSON.parse(
-                        localStorage.getItem("chemSets")
-                    ) || [];
+                    readSets();
 
                 const set =
                     savedSets[editingSetIndex];
@@ -2778,9 +2787,7 @@ document.querySelectorAll(".mode-card").forEach(
 function showFlashcard() {
 
     const savedSets =
-        JSON.parse(
-            localStorage.getItem("chemSets")
-        ) || [];
+        readSets();
 
     const set =
         savedSets[editingSetIndex];
@@ -2947,9 +2954,7 @@ flashcardsBackButton.addEventListener(
 
         // Снова показываем правильное количество
         const savedSets =
-            JSON.parse(
-                localStorage.getItem("chemSets")
-            ) || [];
+            readSets();
 
         const set =
             savedSets[editingSetIndex];
@@ -3057,9 +3062,7 @@ document.querySelectorAll(".mode-card").forEach(
                 }
 
                 const savedSets =
-                    JSON.parse(
-                        localStorage.getItem("chemSets")
-                    ) || [];
+                    readSets();
 
                 const set =
                     savedSets[editingSetIndex];
@@ -3164,9 +3167,7 @@ flashcardsStartButton.addEventListener(
         }
 
         const savedSets =
-            JSON.parse(
-                localStorage.getItem("chemSets")
-            ) || [];
+            readSets();
 
         const set =
             savedSets[editingSetIndex];
@@ -3259,9 +3260,7 @@ flashcardsStartButton.addEventListener(
 function showQuizQuestion() {
 
     const savedSets =
-        JSON.parse(
-            localStorage.getItem("chemSets")
-        ) || [];
+        readSets();
 
     const set =
         savedSets[editingSetIndex];
@@ -3469,9 +3468,7 @@ quizNext.addEventListener(
     function() {
 
         const savedSets =
-            JSON.parse(
-                localStorage.getItem("chemSets")
-            ) || [];
+            readSets();
 
         const set =
             savedSets[editingSetIndex];
@@ -3587,9 +3584,7 @@ function showQuizResult() {
 function getCardCount() {
 
     const savedSets =
-        JSON.parse(
-            localStorage.getItem("chemSets")
-        ) || [];
+        readSets();
 
     const set =
         savedSets[editingSetIndex];
@@ -3716,9 +3711,7 @@ document.querySelectorAll(".mode-card").forEach(
 
 
                 const savedSets =
-                    JSON.parse(
-                        localStorage.getItem("chemSets")
-                    ) || [];
+                    readSets();
 
 
                 const set =
@@ -4958,11 +4951,7 @@ document
 
 
                     const savedSets =
-                        JSON.parse(
-                            localStorage.getItem(
-                                "chemSets"
-                            )
-                        ) || [];
+                        readSets();
 
 
                     const set =
@@ -5779,11 +5768,7 @@ document
 
 
                     const savedSets =
-                        JSON.parse(
-                            localStorage.getItem(
-                                "chemSets"
-                            )
-                        ) || [];
+                        readSets();
 
 
                     const set =
