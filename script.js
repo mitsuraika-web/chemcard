@@ -414,6 +414,9 @@ function getRichTextValue(editor) {
         return "";
     }
 
+    // Обычный текст сохраняем как текст; HTML-экранирование выполняется при показе.
+    // Иначе знаки <, > и & из Word могли экранироваться повторно.
+    if (!editor.querySelector("sub,sup,br,img")) return text;
     return sanitizeRichHTML(editor.innerHTML).trim();
 }
 

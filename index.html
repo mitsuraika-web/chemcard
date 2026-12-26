@@ -14,7 +14,7 @@
 
     <link
         rel="stylesheet"
-        href="style.css?v=20261227-7"
+        href="style.css?v=20261227-8"
     >
 
     <style>
@@ -226,6 +226,10 @@
             </h2>
 
 
+            <div id="word-import-entry" class="word-import-entry">
+                <button id="word-import-open" class="secondary-button" type="button">📄 Импорт из Word</button>
+                <p class="student-subtitle">Добавь сразу несколько карточек из файла .docx.</p>
+            </div>
             <div id="cards-container">
 
                 <!-- Карточки появятся здесь -->
@@ -1137,6 +1141,42 @@
         </section>
     </dialog>
 
+    <dialog id="word-import-dialog" class="student-profile word-import-dialog" aria-labelledby="word-import-title">
+        <div class="student-profile-header">
+            <div><h2 id="word-import-title">Импорт из Word</h2><p class="student-subtitle">Добавление карточек в текущий набор</p></div>
+            <button id="word-import-close" class="student-dialog-close" type="button" aria-label="Закрыть импорт">×</button>
+        </div>
+        <div class="word-import-controls">
+            <label class="word-import-file">Файл Word (.docx)
+                <input id="word-import-file" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+            </label>
+            <label>Формат документа
+                <select id="word-import-mode">
+                    <option value="auto">Автоматически</option>
+                    <option value="table">Таблица: термин и ответ</option>
+                    <option value="delimited">Строки: термин — ответ</option>
+                    <option value="alternating">По очереди: термин, ответ</option>
+                </select>
+            </label>
+            <label id="word-import-skip-wrap" class="word-import-toggle hidden"><input id="word-import-skip" type="checkbox"> Первую строку пропустить</label>
+            <p id="word-import-help" class="student-subtitle">Лучше всего подходит таблица с двумя столбцами. Можно использовать строки с табуляцией, тире или стрелкой между термином и ответом.</p>
+        </div>
+        <p id="word-import-status" class="student-status" role="status"></p>
+        <div id="word-import-warnings" class="word-import-warnings hidden" role="status"></div>
+        <section id="word-import-preview" class="hidden">
+            <div class="teacher-summary">
+                <div><h3>Предпросмотр</h3><p id="word-import-count" class="student-subtitle"></p></div>
+                <button id="word-import-all" class="secondary-button student-small-button" type="button">Снять выбор</button>
+            </div>
+            <label class="word-import-toggle word-swap"><input id="word-import-swap" type="checkbox"> Поменять термин и ответ местами</label>
+            <div id="word-import-list" class="word-import-list"></div>
+        </section>
+        <div class="word-import-bottom">
+            <button id="word-import-cancel" class="secondary-button" type="button">Отмена</button>
+            <button id="word-import-add" class="create-button" type="button" disabled>Добавить карточки</button>
+        </div>
+    </dialog>
+
     <!-- Просмотр изображений без изменения ответов и прогресса -->
     <dialog id="image-preview" class="image-preview" aria-labelledby="image-preview-title">
         <div class="image-preview-header">
@@ -1154,10 +1194,11 @@
     </dialog>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="script.js?v=20261227-7"></script>
+    <script src="script.js?v=20261227-8"></script>
     <script src="student.js?v=20261227-7"></script>
     <script src="teacher.js?v=20261227-7"></script>
     <script src="groups.js?v=20261227-7"></script>
+    <script src="word-import.js?v=20261227-8"></script>
 
 </body>
 

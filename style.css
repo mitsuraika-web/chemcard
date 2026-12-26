@@ -3334,3 +3334,35 @@ input, select, textarea, .rich-text-editor, .test-mode-option-content > div { mi
 #test-start-status { text-align: center; margin: 12px auto 0; max-width: 480px; }
 #start-test-button:disabled { opacity: .6; cursor: wait; }
 .checked-score { color: #166534; }
+
+/* Импорт карточек из Word */
+.word-import-entry { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:10px 0 16px; }
+.word-import-entry .secondary-button { width:auto; padding:10px 14px; font-size:14px; border-width:1px; }
+.word-import-dialog { width:min(900px,calc(100% - 24px)); }
+.word-import-controls { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; margin:20px 0 10px; padding:14px; border:1px solid #e7e3f5; border-radius:14px; background:#faf9ff; }
+.word-import-controls > label:not(.word-import-toggle) { display:grid; gap:6px; min-width:0; font-size:13px; font-weight:600; }
+.word-import-controls input[type=file], .word-import-controls select { width:100%; min-width:0; border:1px solid #d7d4e4; border-radius:9px; padding:9px; background:white; color:#292734; font:inherit; font-size:14px; }
+.word-import-controls input[type=file]::file-selector-button { padding:7px 9px; border:1px solid #d8d2f6; border-radius:7px; color:#5146d8; background:#f2f0ff; cursor:pointer; }
+.word-import-controls > p { grid-column:1/-1; }
+.word-import-warnings { padding:10px 12px; margin:10px 0; border-radius:10px; background:#fff7e2; color:#79530d; font-size:13px; line-height:1.5; white-space:pre-line; }
+.word-import-toggle { display:flex; gap:8px; align-items:center; font-size:14px; cursor:pointer; }
+.word-import-toggle input, .word-import-row input { width:18px; height:18px; accent-color:#5146d8; flex-shrink:0; }
+.word-import-preview h3 { margin:0; }
+.word-swap { margin:12px 0; }
+.word-import-list { display:grid; gap:8px; max-height:min(45vh,460px); overflow:auto; padding:2px; }
+.word-import-row { display:grid; grid-template-columns:24px minmax(0,1fr) minmax(0,1fr); align-items:start; gap:10px; padding:10px; border:1px solid #e4e1ef; border-radius:12px; background:white; min-width:0; }
+.word-import-row[data-invalid=true] { background:#fff8f8; border-color:#efcbd1; }
+.word-import-cell { min-width:0; overflow-wrap:anywhere; font-size:15px; line-height:1.45; white-space:pre-wrap; }
+.word-import-cell > small { display:block; margin-bottom:5px; font-size:11px; color:#747385; }
+.word-import-cell img { display:block; max-width:100%; max-height:120px; object-fit:contain; margin:5px 0; }
+.word-import-missing { color:#a43a4c; font-size:12px; font-weight:600; }
+.word-import-bottom { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:9px; margin-top:18px; padding-top:12px; border-top:1px solid #e6e3ef; }
+.word-import-bottom button { margin:0; width:auto; padding:10px 16px; font-size:14px; }
+.word-import-dialog button:disabled { opacity:.5; cursor:default; }
+@media(max-width:560px) {
+    .word-import-controls { grid-template-columns:minmax(0,1fr); padding:11px; }
+    .word-import-row { grid-template-columns:24px minmax(0,1fr); }
+    .word-import-row .word-import-cell { grid-column:2; }
+    .word-import-row .word-import-cell:nth-child(2) { border-bottom:1px solid #eeeaf5; padding-bottom:7px; }
+    .word-import-bottom button { flex:1; }
+}
