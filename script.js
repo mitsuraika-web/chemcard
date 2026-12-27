@@ -5395,6 +5395,14 @@ function showMatchingRound() {
 // ОБРАБОТКА ПЕРЕТАСКИВАНИЯ
 // ========================================
 
+// Одинаково отображаемые ответы взаимозаменяемы; изображения и химические
+// индексы учитываются, чтобы разные формулы не принимались как равные.
+function matchingAnswersEqual(first, second) {
+    if (first == null || second == null) return false;
+    const key = value => formatChemicalText(String(value)).replace(/\s+/g, " ").trim();
+    return key(first) === key(second);
+}
+
 function handleMatchingDrop(
     event,
     dropzone,
@@ -5490,8 +5498,10 @@ function handleMatchingDrop(
         );
 
 
-    const isCorrect =
-        answerIndex === termIndex;
+    const isCorrect = matchingAnswersEqual(
+        matchingRoundCards[answerIndex]?.answer,
+        matchingRoundCards[termIndex]?.answer
+    );
 
 
     // ========================================

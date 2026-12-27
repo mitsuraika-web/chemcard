@@ -14,7 +14,7 @@
 
     <link
         rel="stylesheet"
-        href="style.css?v=20261227-8"
+        href="style.css?v=20261227-9"
     >
 
     <style>
@@ -134,6 +134,15 @@
 
 
 
+        <section class="trainers-section" aria-labelledby="trainers-title">
+            <h2 id="trainers-title">Тренажёры</h2>
+            <button id="balance-open" type="button" class="trainer-tile">
+                <span class="trainer-symbol" aria-hidden="true">H<sub>2</sub> + O<sub>2</sub></span>
+                <span class="trainer-tile-copy"><strong>Уравнивание реакций</strong><small>Расставляй коэффициенты и проверяй баланс атомов.</small></span>
+                <span class="trainer-tile-arrow" aria-hidden="true">→</span>
+            </button>
+        </section>
+
         <!-- МОИ НАБОРЫ -->
 
         <section class="sets-section">
@@ -155,6 +164,44 @@
     </main>
 
 
+
+    <!-- ТРЕНАЖЁР УРАВНИВАНИЯ -->
+    <main id="balance-page" class="hidden">
+        <section class="balance-workspace">
+            <button id="balance-back" class="back-button" type="button">← На главную</button>
+            <div class="balance-heading">
+                <div><h1>Уравнивание реакций</h1><p>Подбери наименьшие целые коэффициенты.</p></div>
+                <div class="balance-progress"><strong id="balance-progress">0 / 0</strong><span>решено</span></div>
+            </div>
+            <div class="balance-toolbar">
+                <label for="balance-level">Сложность
+                    <select id="balance-level"><option value="easy">Начальный</option><option value="medium">Средний</option><option value="hard">Продвинутый</option></select>
+                </label>
+                <span id="balance-position" class="balance-position"></span>
+            </div>
+            <section class="balance-equation-panel" aria-label="Уравнение реакции">
+                <div id="balance-equation" class="balance-equation">
+                    <div id="balance-left" class="balance-side"></div>
+                    <span class="balance-arrow" aria-label="образуется">→</span>
+                    <div id="balance-right" class="balance-side"></div>
+                </div>
+                <p class="balance-coeff-note">Меняй только коэффициенты перед формулами.</p>
+            </section>
+            <section class="balance-atoms-panel" aria-labelledby="balance-atoms-title">
+                <div class="balance-atoms-head"><h2 id="balance-atoms-title">Баланс атомов</h2><span id="balance-equal-count" class="balance-count"></span></div>
+                <div class="balance-atoms-grid" id="balance-atoms"></div>
+            </section>
+            <p id="balance-feedback" class="balance-feedback" role="status"></p>
+            <div id="balance-hint-box" class="balance-hint-box hidden" role="status"></div>
+            <div class="balance-action-row">
+                <button id="balance-check" class="create-button" type="button">Проверить</button>
+                <button id="balance-next" class="secondary-button" type="button">Следующая реакция →</button>
+                <button id="balance-hint" class="secondary-button" type="button">Подсказка</button>
+                <button id="balance-reset" class="secondary-button" type="button">Сбросить</button>
+                <button id="balance-solution" class="secondary-button" type="button">Показать решение</button>
+            </div>
+        </section>
+    </main>
 
     <!-- СОЗДАНИЕ НАБОРА -->
 
@@ -1194,11 +1241,12 @@
     </dialog>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="script.js?v=20261227-8"></script>
+    <script src="script.js?v=20261227-9"></script>
     <script src="student.js?v=20261227-7"></script>
     <script src="teacher.js?v=20261227-7"></script>
     <script src="groups.js?v=20261227-7"></script>
     <script src="word-import.js?v=20261227-8"></script>
+    <script src="balance.js?v=20261227-9"></script>
 
 </body>
 

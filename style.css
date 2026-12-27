@@ -3366,3 +3366,85 @@ input, select, textarea, .rich-text-editor, .test-mode-option-content > div { mi
     .word-import-row .word-import-cell:nth-child(2) { border-bottom:1px solid #eeeaf5; padding-bottom:7px; }
     .word-import-bottom button { flex:1; }
 }
+
+/* Интерактивные тренажёры */
+.trainers-section { margin: 0 0 30px; }
+.trainers-section h2 { margin: 0 0 12px; font-size: clamp(20px,3vw,26px); }
+.trainer-tile { width:100%; display:flex; align-items:center; text-align:left; gap:16px; padding:17px 18px; color:#292734; background:#fff; border:1px solid #e1def0; border-radius:15px; cursor:pointer; transition:background .15s,border-color .15s; }
+.trainer-tile:hover { background:#f8f6ff; border-color:#b9b0e8; }
+.trainer-symbol { display:grid; place-items:center; min-width:112px; padding:14px 10px; border-radius:11px; background:#eeebff; color:#4f46aa; font-size:17px; font-weight:700; white-space:nowrap; }
+.trainer-symbol { display:inline-block; text-align:center; }
+.trainer-tile-copy { min-width:0; flex:1; }
+.trainer-tile-copy strong { display:block; font-size:18px; margin-bottom:5px; }
+.trainer-tile-copy small { display:block; font-size:14px; line-height:1.4; color:#6e697d; }
+.trainer-tile-arrow { font-size:25px; color:#6557bd; }
+.balance-workspace { max-width:960px; margin:0 auto; }
+.balance-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; margin:18px 0 20px; }
+.balance-heading h1 { margin:0 0 6px; line-height:1.15; font-size:clamp(27px,4vw,37px); }
+.balance-heading p { margin:0; color:#6e697d; font-size:15px; line-height:1.4; }
+.balance-progress { flex-shrink:0; padding:11px 16px; text-align:center; min-width:90px; border:1px solid #dcebe1; border-radius:13px; background:#ebf7ef; color:#246140; }
+.balance-progress strong { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+.balance-progress span { font-size:12px; }
+.balance-toolbar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 13px; }
+.balance-toolbar label { display:flex; align-items:center; flex-wrap:wrap; gap:9px; color:#514d60; font-size:14px; font-weight:600; }
+.balance-toolbar select { padding:9px 12px; border:1px solid #d7d4e4; border-radius:10px; background:#fff; color:#292734; font:inherit; font-size:16px; }
+.balance-position { font-size:13px; color:#706c7e; }
+.balance-equation-panel,.balance-atoms-panel { padding:clamp(15px,3vw,24px); background:#fff; border:1px solid #e3e0ed; border-radius:16px; }
+.balance-equation { display:flex; justify-content:center; align-items:center; gap:14px; }
+.balance-side { min-width:0; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px 7px; flex:1; }
+.balance-compound { display:flex; align-items:center; gap:7px; border-radius:10px; padding:8px 7px; white-space:nowrap; }
+.balance-coefficient { display:flex; align-items:center; gap:2px; }
+.balance-coefficient input { width:35px; min-width:0; padding:8px 1px; border:1.5px solid #c7bff1; background:#f6f3ff; color:#382f83; font-size:19px; font-weight:700; border-radius:8px; text-align:center; font-variant-numeric:tabular-nums; }
+.balance-step { width:27px; height:34px; padding:0; border:1px solid #e4e0f3; border-radius:7px; background:#fff; color:#55469d; font-size:20px; cursor:pointer; }
+.balance-step:hover { background:#f1eeff; }
+.balance-step:disabled { opacity:.45; cursor:default; }
+.balance-formula { font-size:clamp(18px,2.6vw,23px); font-weight:600; color:#242331; }
+.balance-formula sub { font-size:.7em; line-height:0; }
+.balance-plus { color:#837e92; font-size:22px; }
+.balance-arrow { flex-shrink:0; font-size:31px; color:#6255b4; }
+.balance-coeff-note { text-align:center; font-size:13px; color:#777183; margin:16px 0 0; }
+.balance-atoms-panel { margin-top:14px; }
+.balance-atoms-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
+.balance-atoms-head h2 { font-size:20px; margin:0; }
+.balance-count { color:#716a83; font-size:12px; text-align:right; }
+.balance-atoms-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(115px,1fr)); gap:9px; }
+.balance-atom { padding:11px 10px; background:#fff7ed; border:1px solid #f0dcba; border-radius:11px; }
+.balance-atom[data-equal=true] { background:#ecf8ef; border-color:#cfe6d6; }
+.balance-element { display:block; font-size:21px; text-align:center; color:#31303c; margin:0 0 9px; }
+.balance-atom-values { display:flex; justify-content:space-between; align-items:center; gap:4px; }
+.balance-atom-side { display:grid; gap:5px; text-align:center; }
+.balance-atom-side small { font-size:11px; color:#777183; }
+.balance-atom-side strong { font-size:18px; font-variant-numeric:tabular-nums; }
+.balance-equal-icon { color:#a46516; font-size:17px; font-weight:bold; }
+.balance-atom[data-equal=true] .balance-equal-icon { color:#2a7850; }
+.balance-invalid { grid-column:1/-1; color:#a43a4c; font-size:14px; margin:0; }
+.balance-feedback { margin:15px 0 0; padding:12px 14px; border-radius:10px; font-size:14px; line-height:1.45; }
+.balance-feedback:empty { display:none; }
+.balance-feedback[data-kind=error] { background:#fff0f0; color:#9f3345; }
+.balance-feedback[data-kind=success] { background:#e8f7ed; color:#166534; }
+.balance-feedback[data-kind=notice] { background:#fff6df; color:#79530d; }
+.balance-hint-box { background:#f0edff; color:#423983; padding:12px 14px; border-radius:10px; margin-top:12px; font-size:14px; line-height:1.5; }
+.balance-action-row { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0; align-items:center; }
+.balance-action-row button { width:auto; margin:0; padding:11px 15px; font-size:14px; border-width:1px; }
+.balance-action-row button:disabled { opacity:.45; cursor:default; }
+.balance-workspace button:focus-visible,.balance-workspace input:focus-visible,.balance-workspace select:focus-visible,.trainer-tile:focus-visible { outline:2px solid #6255b4; outline-offset:2px; }
+@media(max-width:720px){
+    .balance-equation { flex-direction:column; gap:3px; }
+    .balance-side { width:100%; }
+    .balance-arrow { transform:rotate(90deg); }
+    .balance-compound { gap:6px; }
+    .balance-step { width:30px; height:36px; }
+}
+@media(max-width:480px){
+    .trainer-tile { gap:10px; padding:13px; }
+    .trainer-symbol { min-width:82px; font-size:14px; }
+    .trainer-tile-copy strong { font-size:16px; }
+    .trainer-tile-copy small { font-size:12px; }
+    .balance-heading { align-items:flex-start; gap:10px; }
+    .balance-progress { min-width:68px; padding:9px 10px; }
+    .balance-progress strong { font-size:18px; }
+    .balance-atoms-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .balance-action-row button { flex:1 1 auto; }
+    .balance-side { gap:4px; }
+    .balance-compound { padding:6px 3px; }
+}
