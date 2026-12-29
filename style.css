@@ -3448,3 +3448,97 @@ input, select, textarea, .rich-text-editor, .test-mode-option-content > div { mi
     .balance-side { gap:4px; }
     .balance-compound { padding:6px 3px; }
 }
+
+/* Уравнивание: визуальная лаборатория */
+.balance-lab { max-width:1120px; --lab-ink:#31304c; --lab-accent:#6152b5; --lab-soft:#f5f3fc; }
+.balance-lab .balance-heading { margin:12px 0 16px; }
+.balance-lab .balance-heading h1 { font-size:clamp(24px,3vw,34px); }
+.balance-modes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; background:#eae7f7; padding:5px; border-radius:14px; margin-bottom:18px; }
+.balance-modes button { border:0; background:transparent; color:#655e7d; padding:12px 5px; border-radius:10px; font-size:clamp(13px,2vw,16px); font-weight:700; cursor:pointer; }
+.balance-modes button span { margin-right:5px; font-size:18px; }
+.balance-modes button[aria-pressed=true] { background:#fff; color:#52429f; box-shadow:0 2px 8px #372c6815; }
+.balance-lab .balance-toolbar { padding:0 2px; margin-bottom:10px; }
+.balance-lab .balance-toolbar select { max-width:100%; }
+.balance-lab #balance-progress { color:#5344a4; font-size:15px; }
+.balance-views { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:0 0 12px; }
+.balance-views > span { color:#746d84; font-size:13px; margin-right:3px; }
+.balance-views button { padding:8px 12px; background:#fff; border:1px solid #dfdbef; border-radius:999px; color:#615b73; font-size:13px; cursor:pointer; }
+.balance-views button[aria-pressed=true] { background:#e9e4fc; border-color:#bdb0eb; color:#4d3c99; font-weight:700; }
+.balance-lab .balance-equation-panel { background:#fff; padding:15px; }
+.balance-lab .balance-equation { align-items:stretch; gap:12px; }
+.balance-reaction-side { flex:1; min-width:0; display:flex; align-items:center; flex-direction:column; justify-content:center; padding:13px 8px; border:1px solid #e2deee; border-radius:13px; background:#f7f6fc; }
+.balance-reaction-side:last-child { background:#f0f8f5; border-color:#daebe2; }
+.balance-side-label { color:#77718a; font-size:12px; font-weight:600; margin-bottom:10px; text-align:center; }
+.balance-lab .balance-side { flex:none; width:100%; gap:4px; }
+.balance-lab .balance-compound { flex-direction:column; gap:9px; padding:4px; min-width:85px; }
+.balance-lab .balance-formula { font-size:clamp(19px,2.6vw,25px); }
+.balance-lab .balance-coefficient { gap:3px; }
+.balance-lab .balance-step { width:34px; height:36px; font-size:21px; touch-action:manipulation; }
+.balance-lab .balance-coefficient input { width:36px; height:36px; }
+.balance-lab .balance-arrow { align-self:center; }
+.balance-lab .balance-coeff-note { margin:11px 0 0; }
+.balance-lab .balance-atoms-panel { padding:16px; margin-top:12px; }
+.balance-visual { min-width:0; }
+.balance-particle-layout { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.balance-chamber { padding:12px; border:1px solid #e1ddec; border-radius:12px; background:#f7f6fb; min-width:0; }
+.balance-chamber:last-child { background:#f1f8f5; border-color:#dceae3; }
+.balance-chamber h3 { margin:0 0 8px; font-size:14px; color:#625d76; }
+.balance-particle-group + .balance-particle-group { border-top:1px solid #dedce8; margin-top:9px; padding-top:9px; }
+.balance-particle-label { display:flex; gap:6px; align-items:baseline; font-size:13px; margin-bottom:6px; }
+.balance-particle-label .balance-formula { font-size:16px; }
+.balance-particle-copies { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.balance-particle { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:2px; max-width:100%; padding:6px; background:#ffffffdd; border:1px solid #dedce7; border-radius:10px; }
+.balance-ball { --atom:#c4c9db; display:inline-flex; flex-shrink:0; align-items:center; justify-content:center; border-radius:50%; width:27px; height:27px; font-size:10px; line-height:1; font-weight:800; color:#26334b; background:radial-gradient(circle at 32% 25%,#ffffffb5 0%,transparent 45%),var(--atom); border:1px solid #25304722; box-shadow:inset -2px -2px 3px #22263918; }
+.balance-ball[title="C"] { color:white; }
+.balance-cluster { display:inline-flex; align-items:center; gap:2px; font-weight:600; }
+.balance-more { font-size:12px; color:#716881; padding:4px; }
+.balance-visual-note { margin:10px 0 0; color:#716b81; font-size:12px; line-height:1.4; }
+.balance-scale-grid,.balance-bars-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:9px; }
+.balance-scale-card,.balance-bar-card { display:flex; flex-direction:column; align-items:center; background:#faf9fd; border:1px solid #e5e1f0; border-radius:12px; padding:12px 8px; min-width:0; }
+.balance-scale-card[data-equal=true] { background:#eff8f1; border-color:#cde5d7; }
+.balance-scale-card > .balance-ball,.balance-bar-card > .balance-ball { width:36px; height:36px; font-size:14px; }
+.balance-scale { position:relative; width:100%; max-width:180px; height:90px; margin-top:10px; }
+.balance-scale-base { position:absolute; bottom:9px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:17px solid transparent; border-right:17px solid transparent; border-bottom:37px solid #b4accd; }
+.balance-beam { position:absolute; top:42px; left:9%; width:82%; height:5px; border-radius:5px; background:#7d719f; transform:rotate(var(--tilt)); transition:transform .22s ease; display:flex; justify-content:space-between; }
+.balance-pan { position:relative; width:39%; height:28px; transform:translateY(-33px) rotate(calc(-1 * var(--tilt))); border-radius:6px 6px 14px 14px; background:#e5e0f3; border-bottom:3px solid #9586bc; color:#4a416a; display:grid; place-items:center; font-size:16px; transition:transform .22s ease; }
+.balance-scale-caption { font-size:12px; color:#6a627f; }
+.balance-bars-grid .balance-bar-card { gap:10px; }
+.balance-bar-pair { display:flex; gap:12px; align-items:flex-end; width:100%; justify-content:center; }
+.balance-bar-col { flex:1; max-width:60px; display:flex; flex-direction:column; align-items:center; gap:4px; }
+.balance-bar-col strong { font-size:16px; font-variant-numeric:tabular-nums; }
+.balance-bar-track { height:84px; width:100%; border-radius:7px; background:#ebe9f2; display:flex; align-items:flex-end; overflow:hidden; }
+.balance-bar-fill { width:100%; border-radius:6px 6px 0 0; min-height:0; transition:height .2s ease; border-top:1px solid #0002; }
+.balance-bar-col small { font-size:11px; color:#777183; }
+.balance-game-menu { border:1px solid #e2deed; padding:clamp(16px,4vw,28px); background:#fff; border-radius:16px; }
+.balance-game-menu h2 { margin:0 0 8px; font-size:24px; }
+.balance-game-menu p { margin:0 0 20px; color:#6e697d; line-height:1.45; font-size:14px; }
+.balance-level-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.balance-level-cards button { background:#f6f3ff; border:1px solid #ded6f5; border-radius:14px; padding:20px 10px; display:flex; flex-direction:column; gap:10px; align-items:center; color:#4e428b; cursor:pointer; min-width:0; }
+.balance-level-cards button:hover { background:#eae4ff; }
+.balance-level-cards button span { color:#9c77df; font-size:28px; letter-spacing:3px; }
+.balance-level-cards button strong { font-size:16px; overflow-wrap:anywhere; }
+.balance-level-cards button small { color:#736b85; font-size:12px; line-height:1.4; }
+.balance-game-result { font-size:clamp(30px,6vw,58px); font-weight:800; color:#6251b1; margin:12px 0; }
+@media(max-width:720px) {
+  .balance-reaction-side { width:100%; }
+  .balance-lab .balance-equation { gap:7px; }
+  .balance-lab .balance-compound { min-width:76px; }
+  .balance-lab .balance-equation-panel,.balance-lab .balance-atoms-panel { padding:11px; }
+  .balance-lab .balance-arrow { font-size:25px; }
+  .balance-level-cards { grid-template-columns:1fr; }
+  .balance-level-cards button { padding:12px 10px; display:grid; grid-template-columns:68px 1fr; text-align:left; gap:4px 10px; }
+  .balance-level-cards button span { grid-row:span 2; font-size:19px; }
+}
+@media(max-width:460px) {
+  .balance-modes button span { display:none; }
+  .balance-modes button { font-size:12px; }
+  .balance-views button { padding:8px 9px; font-size:12px; }
+  .balance-particle-layout { gap:6px; }
+  .balance-chamber { padding:7px; }
+  .balance-chamber h3 { font-size:12px; }
+  .balance-ball { width:24px; height:24px; font-size:9px; }
+  .balance-particle { padding:4px; gap:1px; }
+  .balance-scale-grid,.balance-bars-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(prefers-reduced-motion:reduce){.balance-beam,.balance-pan,.balance-bar-fill { transition:none; }}
+.balance-lab .hidden { display:none !important; }

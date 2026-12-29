@@ -14,7 +14,7 @@
 
     <link
         rel="stylesheet"
-        href="style.css?v=20261227-9"
+        href="style.css?v=20261227-10"
     >
 
     <style>
@@ -167,38 +167,66 @@
 
     <!-- ТРЕНАЖЁР УРАВНИВАНИЯ -->
     <main id="balance-page" class="hidden">
-        <section class="balance-workspace">
+        <section class="balance-workspace balance-lab">
             <button id="balance-back" class="back-button" type="button">← На главную</button>
-            <div class="balance-heading">
-                <div><h1>Уравнивание реакций</h1><p>Подбери наименьшие целые коэффициенты.</p></div>
-                <div class="balance-progress"><strong id="balance-progress">0 / 0</strong><span>решено</span></div>
-            </div>
-            <div class="balance-toolbar">
-                <label for="balance-level">Сложность
-                    <select id="balance-level"><option value="easy">Начальный</option><option value="medium">Средний</option><option value="hard">Продвинутый</option></select>
-                </label>
-                <span id="balance-position" class="balance-position"></span>
-            </div>
-            <section class="balance-equation-panel" aria-label="Уравнение реакции">
-                <div id="balance-equation" class="balance-equation">
-                    <div id="balance-left" class="balance-side"></div>
-                    <span class="balance-arrow" aria-label="образуется">→</span>
-                    <div id="balance-right" class="balance-side"></div>
+            <div class="balance-heading"><div><h1>Уравнивание реакций</h1><p>Сохрани число атомов каждого элемента.</p></div></div>
+            <nav class="balance-modes" aria-label="Режим тренажёра">
+                <button type="button" data-balance-mode="intro" aria-pressed="true"><span>◉</span> Знакомство</button>
+                <button type="button" data-balance-mode="practice" aria-pressed="false"><span>⇄</span> Практика</button>
+                <button type="button" data-balance-mode="game" aria-pressed="false"><span>★</span> Игра</button>
+            </nav>
+            <section id="balance-game-menu" class="balance-game-menu hidden">
+                <h2>Выбери уровень</h2><p>5 случайных реакций. За верное решение с первой попытки — 2 балла, со второй — 1.</p>
+                <div class="balance-level-cards">
+                    <button type="button" data-balance-game="easy"><span>★</span><strong>Начальный</strong><small>Простые реакции</small></button>
+                    <button type="button" data-balance-game="medium"><span>★★</span><strong>Средний</strong><small>Соли и сложные вещества</small></button>
+                    <button type="button" data-balance-game="hard"><span>★★★</span><strong>Продвинутый</strong><small>Сложные реакции и ОВР</small></button>
                 </div>
-                <p class="balance-coeff-note">Меняй только коэффициенты перед формулами.</p>
             </section>
-            <section class="balance-atoms-panel" aria-labelledby="balance-atoms-title">
-                <div class="balance-atoms-head"><h2 id="balance-atoms-title">Баланс атомов</h2><span id="balance-equal-count" class="balance-count"></span></div>
-                <div class="balance-atoms-grid" id="balance-atoms"></div>
+            <section id="balance-game-end" class="balance-game-menu hidden" role="status">
+                <h2>Раунд завершён!</h2><div id="balance-game-result" class="balance-game-result"></div>
+                <div class="balance-action-row"><button id="balance-game-replay" class="secondary-button" type="button">Ещё раз</button><button id="balance-game-advance" class="create-button" type="button">Следующий уровень →</button><button id="balance-game-menu-back" class="secondary-button" type="button">Выбор уровня</button></div>
             </section>
-            <p id="balance-feedback" class="balance-feedback" role="status"></p>
-            <div id="balance-hint-box" class="balance-hint-box hidden" role="status"></div>
-            <div class="balance-action-row">
-                <button id="balance-check" class="create-button" type="button">Проверить</button>
-                <button id="balance-next" class="secondary-button" type="button">Следующая реакция →</button>
-                <button id="balance-hint" class="secondary-button" type="button">Подсказка</button>
-                <button id="balance-reset" class="secondary-button" type="button">Сбросить</button>
-                <button id="balance-solution" class="secondary-button" type="button">Показать решение</button>
+            <div id="balance-play">
+                <div class="balance-toolbar">
+                    <label id="balance-intro-choice">Реакция
+                        <select id="balance-intro-select"></select>
+                    </label>
+                    <label id="balance-level-choice" class="hidden">Сложность
+                        <select id="balance-level"><option value="easy">Начальный</option><option value="medium">Средний</option><option value="hard">Продвинутый</option></select>
+                    </label>
+                    <div><strong id="balance-progress"></strong> <span id="balance-position" class="balance-position"></span></div>
+                </div>
+                <div id="balance-visual-controls" class="balance-views" role="group" aria-label="Визуализация">
+                    <span>Вид:</span>
+                    <button type="button" data-balance-view="particles" aria-pressed="true">Частицы</button>
+                    <button type="button" data-balance-view="scales" aria-pressed="false">Весы</button>
+                    <button type="button" data-balance-view="bars" aria-pressed="false">Столбцы</button>
+                    <button type="button" data-balance-view="counts" aria-pressed="false">Числа</button>
+                    <button type="button" data-balance-view="none" aria-pressed="false">Без подсказки</button>
+                </div>
+                <section class="balance-equation-panel" aria-label="Уравнение реакции">
+                    <div id="balance-equation" class="balance-equation">
+                        <div class="balance-reaction-side"><span class="balance-side-label">Исходные вещества</span><div id="balance-left" class="balance-side"></div></div>
+                        <span class="balance-arrow" aria-label="образуется">→</span>
+                        <div class="balance-reaction-side"><span class="balance-side-label">Продукты реакции</span><div id="balance-right" class="balance-side"></div></div>
+                    </div>
+                    <p class="balance-coeff-note">Меняй коэффициенты, а не индексы в формулах.</p>
+                </section>
+                <section id="balance-visual-panel" class="balance-atoms-panel">
+                    <div class="balance-atoms-head"><h2 id="balance-atoms-title">Частицы веществ</h2><span id="balance-equal-count" class="balance-count"></span></div>
+                    <div id="balance-atoms" class="balance-visual"></div>
+                </section>
+                <p id="balance-feedback" class="balance-feedback" role="status"></p>
+                <div id="balance-hint-box" class="balance-hint-box hidden" role="status"></div>
+                <div class="balance-action-row">
+                    <button id="balance-check" class="create-button" type="button">Проверить</button>
+                    <button id="balance-next" class="secondary-button" type="button">Следующая реакция →</button>
+                    <button id="balance-hint" class="secondary-button" type="button">Подсказка</button>
+                    <button id="balance-reset" class="secondary-button" type="button">Сбросить</button>
+                    <button id="balance-solution" class="secondary-button" type="button">Показать решение</button>
+                    <button id="balance-game-exit" class="secondary-button hidden" type="button">Выбор уровня</button>
+                </div>
             </div>
         </section>
     </main>
@@ -1241,12 +1269,12 @@
     </dialog>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="script.js?v=20261227-9"></script>
+    <script src="script.js?v=20261227-10"></script>
     <script src="student.js?v=20261227-7"></script>
     <script src="teacher.js?v=20261227-7"></script>
     <script src="groups.js?v=20261227-7"></script>
     <script src="word-import.js?v=20261227-8"></script>
-    <script src="balance.js?v=20261227-9"></script>
+    <script src="balance.js?v=20261227-10"></script>
 
 </body>
 

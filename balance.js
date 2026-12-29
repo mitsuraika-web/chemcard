@@ -99,124 +99,154 @@
     }
 
     const $=id=>document.getElementById(id);
-    const page=$("balance-page"),home=$("home-page"),levelSelect=$("balance-level"),
-        left=$("balance-left"),right=$("balance-right"),atomGrid=$("balance-atoms"),
-        feedback=$("balance-feedback"),hintBox=$("balance-hint-box"),check=$("balance-check"),
-        solution=$("balance-solution"),reset=$("balance-reset"),next=$("balance-next");
-    const completed=new Set(),queues={};
-    let level="easy",question=null,controls=[],state="active";
-    function shuffle(a){
-        const x=[...a];for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]];}return x;
-    }
-    function nextQuestion(){
-        const list=sets[level];
-        if(!queues[level]?.length){
-            const remaining=list.filter(q=>!completed.has(q.id));
-            queues[level]=shuffle(remaining.length?remaining:list);
-        }
-        let q=queues[level].shift();
-        if(question?.id===q.id&&queues[level].length){queues[level].push(q);q=queues[level].shift();}
-        question=q;renderQuestion();
-    }
-    function textNode(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n;}
-    function formulaNode(formula){
-        const n=textNode("span","balance-formula");
-        for(const part of formula.match(/\d+|[^\d]+/g)||[]){
-            if(/^\d+$/.test(part))n.append(textNode("sub","",part));else n.append(document.createTextNode(part));
-        }
-        return n;
-    }
+    const page=$("balance-page"),home=$("home-page"),levelSelect=$("balance-level"),left=$("balance-left"),right=$("balance-right"),atomGrid=$("balance-atoms"),feedback=$("balance-feedback"),hintBox=$("balance-hint-box"),check=$("balance-check"),solution=$("balance-solution"),reset=$("balance-reset"),next=$("balance-next"),hint=$("balance-hint");
+    const completed=new Set(),queues={},levels=["easy","medium","hard"];
+    const intro=[["Образование воды",sets.easy[0]],["Образование оксида магния",sets.easy[2]],["Разложение пероксида водорода",sets.easy[6]],["Горение метана",sets.medium[3]]];
+    const colors={H:"#e4e8f0",O:"#f47b78",N:"#79a0ef",C:"#69778c",S:"#f4cb69",Cl:"#65bf9c",Na:"#bc99e6",Mg:"#8bd1de",Al:"#b2c1d1",Fe:"#e5a176",Cu:"#e9a279",K:"#c3a6e5",Ca:"#a7cc85",P:"#efb76f",Zn:"#a9b8d4",Ba:"#b2cf90",Mn:"#bd9bc9"};
+    let mode="intro",view="particles",level="easy",question=null,controls=[],state="active",game=null,gameLevel="easy",showGameHelp=false;
+    function toggle(el,visible){el.classList.toggle("hidden",!visible);}
+    function shuffle(a){const x=[...a];for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]];}return x;}
+    function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n;}
+    function formulaNode(formula){const n=node("span","balance-formula");for(const part of formula.match(/\d+|[^\d]+/g)||[]){n.append(/^\d+$/.test(part)?node("sub","",part):document.createTextNode(part));}return n;}
     function valueOf(input){return /^[1-9]\d?$/.test(input.value)?Number(input.value):null;}
     function readCoefficients(){return controls.map(c=>valueOf(c.input));}
     function setFeedback(text,kind=""){feedback.textContent=text;feedback.dataset.kind=kind;}
-    function clearHint(){hintBox.textContent="";hintBox.classList.add("hidden");}
+    function clearHint(){hintBox.textContent="";toggle(hintBox,false);}
     function updateProgress(){
-        const list=sets[level],done=list.filter(q=>completed.has(q.id)).length;
-        $("balance-progress").textContent=done+" / "+list.length;
-        $("balance-position").textContent=(done===list.length?"Все реакции уровня решены":"Реакций на уровне: "+list.length);
+        if(mode==="game"&&game){$("balance-progress").textContent=game.score+" / 10 баллов";$("balance-position").textContent="· Задание "+(game.index+1)+" из 5";}
+        else if(mode==="practice"){$("balance-progress").textContent=sets[level].filter(q=>completed.has(q.id)).length+" / "+sets[level].length;$("balance-position").textContent="решено";}
+        else {$("balance-progress").textContent="";$("balance-position").textContent="Изучи реакцию";}
     }
-    function setLocked(locked){
-        for(const c of controls){c.input.disabled=locked;c.minus.disabled=locked;c.plus.disabled=locked;}
-        check.disabled=locked;solution.disabled=locked;reset.disabled=locked;
+    function setLocked(locked){for(const c of controls){c.input.disabled=locked;c.minus.disabled=locked;c.plus.disabled=locked;}check.disabled=locked;solution.disabled=locked;reset.disabled=locked;}
+    function syncActions(){
+        const active=state==="active",playing=mode==="game";
+        toggle(next,!playing||!active);toggle(hint,!playing);toggle(solution,!playing);toggle(reset,!playing||active);toggle(check,active);toggle($("balance-game-exit"),playing);
+        next.textContent=playing&&game.index===4?"Итоги раунда →":"Следующая реакция →";
     }
-    function changeCoefficient(input,delta){
-        if(state!=="active")return;
-        input.value=String(Math.max(1,Math.min(99,(valueOf(input)||1)+delta)));
-        updateCounts();setFeedback("");
-    }
+    function changeCoefficient(input,delta){if(state!=="active")return;input.value=String(Math.max(1,Math.min(99,(valueOf(input)||1)+delta)));setFeedback("");updateCounts();}
     function buildSpecies(sp,index,container){
-        const unit=textNode("div","balance-compound");
-        const coefficient=textNode("div","balance-coefficient");
-        const input=document.createElement("input");input.type="text";input.inputMode="numeric";input.maxLength=2;
-        input.value="1";input.autocomplete="off";input.setAttribute("aria-label","Коэффициент перед "+sp.formula+(index<question.split?", слева":", справа"));
-        const minus=textNode("button","balance-step","−"),plus=textNode("button","balance-step","+");
-        minus.type=plus.type="button";minus.setAttribute("aria-label","Уменьшить коэффициент "+sp.formula);
-        plus.setAttribute("aria-label","Увеличить коэффициент "+sp.formula);
-        minus.addEventListener("click",()=>changeCoefficient(input,-1));
-        plus.addEventListener("click",()=>changeCoefficient(input,1));
-        input.addEventListener("input",()=>{input.value=input.value.replace(/[^0-9]/g,"").slice(0,2);updateCounts();setFeedback("");});
+        const unit=node("div","balance-compound"),coefficient=node("div","balance-coefficient");
+        const input=document.createElement("input");input.type="text";input.inputMode="numeric";input.maxLength=2;input.value="1";input.autocomplete="off";input.setAttribute("aria-label","Коэффициент перед "+sp.formula+(index<question.split?", слева":", справа"));
+        const minus=node("button","balance-step","−"),plus=node("button","balance-step","+");minus.type=plus.type="button";minus.setAttribute("aria-label","Уменьшить коэффициент "+sp.formula);plus.setAttribute("aria-label","Увеличить коэффициент "+sp.formula);
+        minus.addEventListener("click",()=>changeCoefficient(input,-1));plus.addEventListener("click",()=>changeCoefficient(input,1));
+        input.addEventListener("input",()=>{input.value=input.value.replace(/[^0-9]/g,"").slice(0,2);setFeedback("");updateCounts();});
         input.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();changeCoefficient(input,e.key==="ArrowUp"?1:-1);}if(e.key==="Enter"){e.preventDefault();checkAnswer();}});
-        coefficient.append(minus,input,plus);
-        unit.append(coefficient,formulaNode(sp.formula));
-        container.append(unit);controls.push({input,minus,plus});
+        coefficient.append(minus,input,plus);unit.append(coefficient,formulaNode(sp.formula));container.append(unit);controls.push({input,minus,plus});
     }
     function renderQuestion(){
-        left.replaceChildren();right.replaceChildren();controls=[];state="active";clearHint();setFeedback("");
-        question.species.forEach((sp,i)=>{
-            const container=i<question.split?left:right;
-            if(container.children.length)container.append(textNode("span","balance-plus","+"));
-            buildSpecies(sp,i,container);
-        });
-        setLocked(false);updateProgress();updateCounts();check.disabled=false;
+        left.replaceChildren();right.replaceChildren();controls=[];state="active";showGameHelp=false;clearHint();setFeedback("");
+        question.species.forEach((sp,i)=>{const container=i<question.split?left:right;if(container.children.length)container.append(node("span","balance-plus","+"));buildSpecies(sp,i,container);});
+        setLocked(false);updateProgress();syncActions();updateCounts();
+    }
+    function atom(e){const a=node("span","balance-ball",e);a.style.setProperty("--atom",colors[e]||"#b8bfd1");a.title=e;return a;}
+    function particleView(coefficients){
+        const layout=node("div","balance-particle-layout");
+        for(let side=0;side<2;side++){
+            const chamber=node("div","balance-chamber");chamber.append(node("h3","",side===0?"Исходные вещества":"Продукты"));
+            question.species.forEach((sp,i)=>{
+                if((i<question.split?0:1)!==side)return;
+                const group=node("div","balance-particle-group"),label=node("div","balance-particle-label");
+                label.append(node("strong","",coefficients[i]+" ×"),formulaNode(sp.formula));group.append(label);
+                const copies=node("div","balance-particle-copies"),n=Math.min(coefficients[i],6);
+                for(let k=0;k<n;k++){
+                    const particle=node("div","balance-particle");
+                    for(const [e,count] of Object.entries(sp.atoms)){
+                        if(count>8){const cluster=node("span","balance-cluster");cluster.append(atom(e),node("small","","×"+count));particle.append(cluster);}
+                        else for(let j=0;j<count;j++)particle.append(atom(e));
+                    }
+                    copies.append(particle);
+                }
+                if(coefficients[i]>n)copies.append(node("span","balance-more","+"+(coefficients[i]-n)+" частиц"));
+                group.append(copies);chamber.append(group);
+            });
+            layout.append(chamber);
+        }
+        atomGrid.append(layout,node("p","balance-visual-note","Условные частицы показывают состав вещества, а не строение молекул или кристаллов."));
+    }
+    function scaleView(rows){
+        const grid=node("div","balance-scale-grid");
+        for(const r of rows){
+            const card=node("div","balance-scale-card");card.dataset.equal=String(r.left===r.right);card.append(atom(r.element));
+            const scale=node("div","balance-scale");const beam=node("div","balance-beam");beam.style.setProperty("--tilt",(r.left===r.right?0:r.left>r.right?-11:11)+"deg"); // positive rotation lowers right end
+            // CSS positive rotation lowers right end; heavier left requires negative.
+            for(const n of [r.left,r.right]){const pan=node("div","balance-pan");pan.append(node("strong","",n));beam.append(pan);}
+            scale.append(node("div","balance-scale-base"),beam);card.append(scale,node("span","balance-scale-caption",r.left===r.right?"Равновесие":"Не уравнено"));grid.append(card);
+        }
+        atomGrid.append(grid,node("p","balance-visual-note","Весы сравнивают количество атомов одного элемента, а не массу веществ."));
+    }
+    function barView(rows){
+        const grid=node("div","balance-bars-grid");
+        for(const row of rows){const card=node("div","balance-bar-card");card.append(atom(row.element));const bars=node("div","balance-bar-pair"),m=Math.max(row.left,row.right,1);
+            for(const [label,n] of [["Слева",row.left],["Справа",row.right]]){const col=node("div","balance-bar-col"),track=node("div","balance-bar-track"),fill=node("div","balance-bar-fill");fill.style.height=(100*n/m)+"%";fill.style.background=colors[row.element]||"#9ca9cf";track.append(fill);col.append(node("strong","",n),track,node("small","",label));bars.append(col);}
+            card.append(bars);grid.append(card);
+        }
+        atomGrid.append(grid);
+    }
+    function countView(rows){
+        const grid=node("div","balance-atoms-grid");
+        for(const row of rows){const tile=node("div","balance-atom"),ok=row.left===row.right;tile.dataset.equal=String(ok);
+            const counts=node("div","balance-atom-values"),l=node("div","balance-atom-side"),r=node("div","balance-atom-side");l.append(node("small","","Слева"),node("strong","",row.left));r.append(node("small","","Справа"),node("strong","",row.right));counts.append(l,node("span","balance-equal-icon",ok?"=":"≠"),r);tile.append(node("strong","balance-element",row.element),counts);grid.append(tile);}
+        atomGrid.append(grid);
     }
     function updateCounts(){
         if(!question)return;
-        const result=assess(question,readCoefficients());
-        atomGrid.replaceChildren();
-        let equal=0;
-        if(result.valid)for(const row of result.rows){
-            const tile=textNode("div","balance-atom");
-            const ok=row.left===row.right;if(ok)equal++;
-            tile.dataset.equal=String(ok);
-            const heading=textNode("strong","balance-element",row.element);
-            const counts=textNode("div","balance-atom-values");
-            const l=textNode("div","balance-atom-side");l.append(textNode("small","","Слева"),textNode("strong","",row.left));
-            const r=textNode("div","balance-atom-side");r.append(textNode("small","","Справа"),textNode("strong","",row.right));
-            counts.append(l,textNode("span","balance-equal-icon",ok?"=":"≠"),r);
-            tile.append(heading,counts);atomGrid.append(tile);
-        } else atomGrid.append(textNode("p","balance-invalid","Введи целые коэффициенты от 1 до 99."));
-        $("balance-equal-count").textContent=result.valid?equal+" из "+question.elements.length+" совпадают":"";
-        check.disabled=state!=="active"||!result.valid;
+        const c=readCoefficients(),a=assess(question,c),visual=mode==="game"?(showGameHelp?"counts":"none"):view;
+        atomGrid.replaceChildren();toggle($("balance-visual-panel"),visual!=="none");$("balance-equal-count").textContent="";
+        if(visual!=="none"){
+            $("balance-atoms-title").textContent={particles:"Частицы веществ",scales:"Весы атомов",bars:"Сравнение количества атомов",counts:"Баланс атомов"}[visual];
+            if(!a.valid)atomGrid.append(node("p","balance-invalid","Введи целые коэффициенты от 1 до 99."));
+            else {
+                if(visual==="particles")particleView(c);else if(visual==="scales")scaleView(a.rows);else if(visual==="bars")barView(a.rows);else countView(a.rows);
+                $("balance-equal-count").textContent=a.rows.filter(r=>r.left===r.right).length+" из "+a.rows.length+" совпадают";
+            }
+        }
+        check.disabled=state!=="active"||!a.valid;
+        if(mode==="intro"&&a.valid&&a.minimal&&state==="active"){setFeedback("✓ Уравнено! Все атомы сохранены.","success");}
+    }
+    function nextQuestion(){
+        if(mode==="intro"){const s=$("balance-intro-select");s.value=String((Number(s.value)+1)%intro.length);question=intro[Number(s.value)][1];}
+        else if(mode==="practice"){const list=sets[level];if(!queues[level]?.length){const rem=list.filter(q=>!completed.has(q.id));queues[level]=shuffle(rem.length?rem:list);}let q=queues[level].shift();if(question?.id===q.id&&queues[level].length){queues[level].push(q);q=queues[level].shift();}question=q;}
+        else {if(state==="active")return;if(++game.index>=game.questions.length){finishGame();return;}game.attempts=0;question=game.questions[game.index];}
+        renderQuestion();
     }
     function checkAnswer(){
         if(state!=="active"||!question)return;
-        const a=assess(question,readCoefficients());
-        if(!a.valid){setFeedback("Все коэффициенты должны быть целыми числами от 1 до 99.","error");return;}
-        if(!a.balanced){
-            const bad=a.rows.filter(x=>x.left!==x.right).map(x=>x.element);
-            setFeedback("Пока не уравнены: "+bad.join(", ")+".","error");return;
+        const a=assess(question,readCoefficients());if(!a.valid)return;
+        if(mode==="game"){
+            if(a.minimal){game.score+=game.attempts===0?2:1;state="solved";showGameHelp=true;setLocked(true);setFeedback(game.attempts===0?"Правильно! +2 балла.":"Правильно! +1 балл.","success");}
+            else{
+                game.attempts++;
+                if(game.attempts===1){setFeedback(a.balanced?"Атомы уравнены, но коэффициенты можно сократить. Попробуй ещё раз.":"Пока неверно. Есть ещё одна попытка.","error");return;}
+                state="revealed";showGameHelp=true;question.solution.forEach((n,i)=>controls[i].input.value=String(n));setLocked(true);setFeedback("Показано правильное решение. За это задание — 0 баллов.","notice");
+            }
+            updateProgress();syncActions();updateCounts();return;
         }
-        if(!a.minimal){setFeedback("Атомы совпадают! Теперь сократи все коэффициенты на общий делитель.","notice");return;}
-        completed.add(question.id);state="solved";setLocked(true);updateProgress();
-        setFeedback("Отлично! Реакция уравнена. Коэффициенты наименьшие.","success");
+        if(!a.balanced){setFeedback("Пока не уравнены: "+a.rows.filter(x=>x.left!==x.right).map(x=>x.element).join(", ")+".","error");return;}
+        if(!a.minimal){setFeedback("Атомы совпадают! Сократи коэффициенты на общий делитель.","notice");return;}
+        if(mode==="practice")completed.add(question.id);state="solved";setLocked(true);updateProgress();syncActions();updateCounts();setFeedback("Отлично! Реакция уравнена. Коэффициенты наименьшие.","success");
     }
-    function reveal(){
-        if(state!=="active")return;
-        question.solution.forEach((n,i)=>controls[i].input.value=String(n));
-        state="revealed";setLocked(true);updateCounts();
-        setFeedback("Правильные коэффициенты показаны. Эта реакция не засчитана как решённая самостоятельно.","notice");
-        hintBox.textContent=question.hint;hintBox.classList.remove("hidden");
+    function reveal(){if(state!=="active"||mode==="game")return;question.solution.forEach((n,i)=>controls[i].input.value=String(n));state="revealed";setLocked(true);updateCounts();syncActions();setFeedback("Правильные коэффициенты показаны. Реакция не засчитана как решённая самостоятельно.","notice");hintBox.textContent=question.hint;toggle(hintBox,true);}
+    function gameMenu(){game=null;toggle($("balance-play"),false);toggle($("balance-game-end"),false);toggle($("balance-game-menu"),true);}
+    function startGame(l){gameLevel=l;game={questions:shuffle(sets[l]).slice(0,5),index:0,score:0,attempts:0};toggle($("balance-game-menu"),false);toggle($("balance-game-end"),false);toggle($("balance-play"),true);question=game.questions[0];renderQuestion();}
+    function finishGame(){toggle($("balance-play"),false);toggle($("balance-game-end"),true);$("balance-game-result").textContent=game.score+" / 10 баллов";toggle($("balance-game-advance"),gameLevel!=="hard");}
+    function setMode(m){
+        mode=m;document.querySelectorAll("[data-balance-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.balanceMode===m)));
+        toggle($("balance-intro-choice"),m==="intro");toggle($("balance-level-choice"),m==="practice");toggle($("balance-visual-controls"),m!=="game");
+        toggle($("balance-game-menu"),false);toggle($("balance-game-end"),false);toggle($("balance-play"),m!=="game");
+        if(m==="game"){gameMenu();return;}game=null;if(m==="intro"){question=intro[Number($("balance-intro-select").value)||0][1];renderQuestion();}else nextQuestion();
     }
-    $("balance-open").addEventListener("click",()=>{
-        home.classList.add("hidden");page.classList.remove("hidden");
-        if(!question)nextQuestion();
-        window.scrollTo({top:0,behavior:"auto"});
-    });
-    $("balance-back").addEventListener("click",()=>{page.classList.add("hidden");home.classList.remove("hidden");});
+    intro.forEach(([label],i)=>{const o=node("option","",label);o.value=String(i);$("balance-intro-select").append(o);});
+    $("balance-intro-select").value="0";
+    document.querySelectorAll("[data-balance-mode]").forEach(b=>b.addEventListener("click",()=>{if(mode!==b.dataset.balanceMode)setMode(b.dataset.balanceMode);}));
+    document.querySelectorAll("[data-balance-view]").forEach(b=>b.addEventListener("click",()=>{view=b.dataset.balanceView;document.querySelectorAll("[data-balance-view]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));updateCounts();}));
+    document.querySelectorAll("[data-balance-game]").forEach(b=>b.addEventListener("click",()=>startGame(b.dataset.balanceGame)));
+    $("balance-open").addEventListener("click",()=>{toggle(home,false);toggle(page,true);if(!question)setMode("intro");window.scrollTo({top:0,behavior:"auto"});});
+    $("balance-back").addEventListener("click",()=>{toggle(page,false);toggle(home,true);});
+    $("balance-intro-select").addEventListener("change",()=>{question=intro[Number($("balance-intro-select").value)][1];renderQuestion();});
     levelSelect.addEventListener("change",()=>{if(sets[levelSelect.value]){level=levelSelect.value;nextQuestion();}});
-    check.addEventListener("click",checkAnswer);
-    next.addEventListener("click",nextQuestion);
+    check.addEventListener("click",checkAnswer);next.addEventListener("click",nextQuestion);
     reset.addEventListener("click",()=>{if(state==="active"){controls.forEach(c=>c.input.value="1");setFeedback("");clearHint();updateCounts();}});
-    $("balance-hint").addEventListener("click",()=>{if(question){hintBox.textContent=question.hint;hintBox.classList.remove("hidden");}});
+    hint.addEventListener("click",()=>{if(question&&mode!=="game"){hintBox.textContent=question.hint;toggle(hintBox,true);}});
     solution.addEventListener("click",reveal);
+    $("balance-game-exit").addEventListener("click",gameMenu);$("balance-game-menu-back").addEventListener("click",gameMenu);$("balance-game-replay").addEventListener("click",()=>startGame(gameLevel));$("balance-game-advance").addEventListener("click",()=>{const l=levels[levels.indexOf(gameLevel)+1];if(l)startGame(l);});
 })();
