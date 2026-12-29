@@ -3542,3 +3542,44 @@ input, select, textarea, .rich-text-editor, .test-mode-option-content > div { mi
 }
 @media(prefers-reduced-motion:reduce){.balance-beam,.balance-pan,.balance-bar-fill { transition:none; }}
 .balance-lab .hidden { display:none !important; }
+
+/* Общие двухчашечные весы реакции */
+.balance-weighing { border:1px solid #e4e0ef; background:#faf9fd; border-radius:14px; padding:12px clamp(8px,2vw,24px) 10px; }
+.balance-weighing[data-equal=true] { background:#f1f9f4; border-color:#cfe6d6; }
+.balance-weighing-stage { container-type:inline-size; padding-top:23px; --drop:12px; --drop:clamp(6px,1.9cqw,24px); --tilt:0deg; --pan-left:0px; --pan-right:0px; }
+.balance-weighing[data-tilt=left] .balance-weighing-stage { --tilt:-4.4deg; --pan-left:var(--drop); --pan-right:calc(-1 * var(--drop)); }
+.balance-weighing[data-tilt=right] .balance-weighing-stage { --tilt:4.4deg; --pan-left:calc(-1 * var(--drop)); --pan-right:var(--drop); }
+.balance-weighing-pans { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(10px,4vw,50px); align-items:stretch; }
+.balance-weighing-pan { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:8px; min-width:0; padding:12px 10px 10px; border:1px solid #ddd7ea; border-bottom:6px solid #9b8dbe; border-radius:12px 12px 30px 30px; background:#fff; box-shadow:0 4px 10px #4b3d6610; position:relative; transform:translateY(var(--pan-left)); transition:transform .28s ease; }
+.balance-weighing-pan:last-child { transform:translateY(var(--pan-right)); }
+.balance-weighing-pan::after { content:""; position:absolute; bottom:-16px; left:calc(50% - 3px); width:6px; height:10px; background:#9282b7; border-radius:0 0 2px 2px; }
+.balance-weighing-pan h3 { margin:0; font-size:14px; color:#6b617e; }
+.balance-weighing-substances { display:flex; flex-wrap:wrap; justify-content:center; gap:5px; width:100%; }
+.balance-weighing-formula { display:inline-flex; align-items:baseline; gap:3px; padding:5px 8px; border-radius:8px; background:#f2eff9; white-space:nowrap; max-width:100%; font-size:16px; }
+.balance-weighing-formula .balance-formula { font-size:clamp(15px,2vw,22px); }
+.balance-weighing-coeff { color:#6251b0; }
+.balance-weighing-counts { display:flex; flex-wrap:wrap; justify-content:center; gap:5px; width:100%; }
+.balance-weighing-chip { display:inline-flex; align-items:center; gap:4px; padding:3px 7px 3px 3px; border:1px solid #efd6b6; background:#fff5e7; border-radius:999px; color:#775522; font-size:13px; }
+.balance-weighing-chip[data-equal=true] { background:#edf7ef; border-color:#d6e9db; color:#286343; }
+.balance-weighing-chip .balance-ball { width:23px; height:23px; font-size:9px; }
+.balance-weighing-mass { margin-top:2px; font-size:clamp(15px,2.1vw,23px); color:#4c3e80; font-variant-numeric:tabular-nums; text-align:center; overflow-wrap:anywhere; }
+.balance-weighing-support { height:80px; position:relative; margin-top:10px; }
+.balance-weighing-beam { position:absolute; left:19%; right:19%; top:0; height:7px; border-radius:5px; background:#7866a9; transform:rotate(var(--tilt)); transition:transform .28s ease; z-index:2; }
+.balance-weighing-pivot { position:absolute; top:3px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:29px solid transparent; border-right:29px solid transparent; border-bottom:53px solid #bcb1d9; }
+.balance-weighing-foot { position:absolute; top:55px; left:50%; transform:translateX(-50%); width:90px; height:8px; background:#8e7fb7; border-radius:5px; }
+.balance-weighing-status { margin:0; text-align:center; color:#805a28; font-size:14px; font-weight:600; line-height:1.4; }
+.balance-weighing[data-equal=true] .balance-weighing-status { color:#287348; }
+.balance-weighing .balance-visual-note { text-align:center; }
+@media(max-width:460px) {
+    .balance-weighing { padding:9px 5px; }
+    .balance-weighing-stage { padding-top:15px; }
+    .balance-weighing-pans { gap:8px; }
+    .balance-weighing-pan { padding:8px 3px; gap:6px; border-radius:9px 9px 20px 20px; }
+    .balance-weighing-pan h3 { font-size:12px; }
+    .balance-weighing-formula { padding:4px; font-size:13px; }
+    .balance-weighing-formula .balance-formula { font-size:13px; }
+    .balance-weighing-chip { gap:2px; padding:2px 4px 2px 2px; font-size:11px; }
+    .balance-weighing-chip .balance-ball { width:19px; height:19px; font-size:9px; }
+    .balance-weighing-mass { font-size:13px; }
+}
+@media(prefers-reduced-motion:reduce) { .balance-weighing-pan,.balance-weighing-beam { transition:none; } }
