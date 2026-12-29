@@ -127,11 +127,11 @@
     function buildSpecies(sp,index,container){
         const unit=node("div","balance-compound"),coefficient=node("div","balance-coefficient");
         const input=document.createElement("input");input.type="text";input.inputMode="numeric";input.maxLength=2;input.value="1";input.autocomplete="off";input.setAttribute("aria-label","Коэффициент перед "+sp.formula+(index<question.split?", слева":", справа"));
-        const minus=node("button","balance-step","−"),plus=node("button","balance-step","+");minus.type=plus.type="button";minus.setAttribute("aria-label","Уменьшить коэффициент "+sp.formula);plus.setAttribute("aria-label","Увеличить коэффициент "+sp.formula);
+        const minus=node("button","balance-step","▾"),plus=node("button","balance-step","▴");minus.type=plus.type="button";minus.setAttribute("aria-label","Уменьшить коэффициент "+sp.formula);plus.setAttribute("aria-label","Увеличить коэффициент "+sp.formula);
         minus.addEventListener("click",()=>changeCoefficient(input,-1));plus.addEventListener("click",()=>changeCoefficient(input,1));
         input.addEventListener("input",()=>{input.value=input.value.replace(/[^0-9]/g,"").slice(0,2);setFeedback("");updateCounts();});
         input.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();changeCoefficient(input,e.key==="ArrowUp"?1:-1);}if(e.key==="Enter"){e.preventDefault();checkAnswer();}});
-        coefficient.append(minus,input,plus);unit.append(coefficient,formulaNode(sp.formula));container.append(unit);controls.push({input,minus,plus});
+        coefficient.append(plus,input,minus);unit.append(coefficient,formulaNode(sp.formula));container.append(unit);controls.push({input,minus,plus});
     }
     function renderQuestion(){
         left.replaceChildren();right.replaceChildren();controls=[];state="active";showGameHelp=false;clearHint();setFeedback("");
@@ -172,46 +172,35 @@
         },{left:0,right:0});
     }
     let scaleDisplay=null;
-    const massText=n=>n.toLocaleString("ru-RU",{maximumFractionDigits:1})+" а. е. м.";
-    function scaleView(rows,coefficients){
+    function scaleView(rows){
         if(!scaleDisplay||scaleDisplay.question!==question||scaleDisplay.root.parentNode!==atomGrid){
             const root=node("div","balance-weighing"),stage=node("div","balance-weighing-stage");
             const pans=node("div","balance-weighing-pans"),parts=[];
             for(let side=0;side<2;side++){
                 const pan=node("div","balance-weighing-pan");
-                const substances=node("div","balance-weighing-substances"),counts=node("div","balance-weighing-counts"),mass=node("strong","balance-weighing-mass");
-                pan.append(node("h3","",side===0?"Реагенты":"Продукты"),substances,counts,mass);
-                pans.append(pan);parts.push({substances,counts,mass});
+                const counts=node("div","balance-weighing-counts");
+                pan.setAttribute("aria-label",side===0?"Левая чаша":"Правая чаша");
+                pan.append(counts);pans.append(pan);parts.push({counts});
             }
             const support=node("div","balance-weighing-support");
             support.setAttribute("aria-hidden","true");
             support.append(node("div","balance-weighing-pivot"),node("div","balance-weighing-beam"),node("div","balance-weighing-foot"));
-            const status=node("p","balance-weighing-status");
-            stage.append(pans,support);root.append(stage,status,node("p","balance-visual-note","Весы сравнивают суммарную массу частиц по округлённым атомным массам. Для уравненной реакции должно совпадать и число атомов каждого элемента."));
-            atomGrid.replaceChildren(root);scaleDisplay={root,parts,status,question};
+            stage.append(pans,support);root.append(stage);
+            atomGrid.replaceChildren(root);scaleDisplay={root,parts,question};
         }
-        const {root,parts,status}=scaleDisplay,m=massTotals(rows);
+        const {root,parts}=scaleDisplay,m=massTotals(rows);
         const matched=rows.every(r=>r.left===r.right);
         root.dataset.tilt=m.left===m.right?"level":m.left>m.right?"left":"right";
         root.dataset.equal=String(matched);
         for(let side=0;side<2;side++){
-            const {substances,counts,mass}=parts[side];substances.replaceChildren();counts.replaceChildren();
-            for(let i=0;i<question.species.length;i++){
-                if((i<question.split?0:1)!==side)continue;
-                const item=node("span","balance-weighing-formula");
-                if(coefficients[i]!==1)item.append(node("strong","balance-weighing-coeff",coefficients[i]));
-                item.append(formulaNode(question.species[i].formula));substances.append(item);
-            }
+            const {counts}=parts[side];counts.replaceChildren();
             for(const row of rows){
                 const chip=node("span","balance-weighing-chip");
                 chip.dataset.equal=String(row.left===row.right);
-                chip.append(atom(row.element),node("strong","",side===0?row.left:row.right));counts.append(chip);
+                chip.append(atom(row.element),node("strong","","×"+(side===0?row.left:row.right)));counts.append(chip);
             }
-            mass.textContent=massText(side===0?m.left:m.right);
         }
-        status.textContent=matched?"✓ Равновесие: масса и число атомов совпадают":
-            m.left===m.right?"Массы совпадают, но число атомов ещё не уравнено.":
-            m.left>m.right?"Левая чаша тяжелее — проверь коэффициенты.":"Правая чаша тяжелее — проверь коэффициенты.";
+        root.setAttribute("aria-label",matched?"Атомы уравнены":m.left===m.right?"Массы совпадают, но не все атомы уравнены":m.left>m.right?"Левая чаша тяжелее":"Правая чаша тяжелее");
     }
     function barView(rows){
         const grid=node("div","balance-bars-grid");
@@ -235,7 +224,7 @@
             $("balance-atoms-title").textContent={particles:"Частицы веществ",scales:"Весы реакции",bars:"Сравнение количества атомов",counts:"Баланс атомов"}[visual];
             if(!a.valid)atomGrid.append(node("p","balance-invalid","Введи целые коэффициенты от 1 до 99."));
             else {
-                if(visual==="particles")particleView(c);else if(visual==="scales")scaleView(a.rows,c);else if(visual==="bars")barView(a.rows);else countView(a.rows);
+                if(visual==="particles")particleView(c);else if(visual==="scales")scaleView(a.rows);else if(visual==="bars")barView(a.rows);else countView(a.rows);
                 $("balance-equal-count").textContent=a.rows.filter(r=>r.left===r.right).length+" из "+a.rows.length+" совпадают";
             }
         }

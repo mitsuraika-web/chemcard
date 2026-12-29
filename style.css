@@ -3583,3 +3583,31 @@ input, select, textarea, .rich-text-editor, .test-mode-option-content > div { mi
     .balance-weighing-mass { font-size:13px; }
 }
 @media(prefers-reduced-motion:reduce) { .balance-weighing-pan,.balance-weighing-beam { transition:none; } }
+
+/* Уравнение в привычной химической записи: коэффициент перед формулой */
+.balance-lab .balance-compound { flex-direction:row; align-items:center; min-width:0; gap:5px; padding:1px 3px; }
+.balance-lab .balance-coefficient { display:grid; grid-template-columns:1fr; justify-items:center; gap:0; }
+.balance-lab .balance-step { display:grid; place-items:center; width:36px; height:27px; min-height:27px; padding:0; border:0; background:transparent; color:#8d89a0; font-size:20px; line-height:1; border-radius:6px; }
+.balance-lab .balance-step:hover:not(:disabled),.balance-lab .balance-step:focus-visible { background:#ece8f9; color:#5b4c9d; }
+.balance-lab .balance-step:disabled { opacity:.29; }
+.balance-lab .balance-coefficient input { width:36px; height:34px; padding:0; font-size:clamp(21px,2.6vw,26px); background:#f9f7ff; border:1px solid #ddd6f0; border-radius:7px; }
+.balance-lab .balance-formula sub { display:inline !important; position:static !important; top:auto !important; font-size:.72em !important; line-height:0 !important; vertical-align:sub; }
+.balance-lab .balance-side { gap:5px 7px; }
+.balance-lab .balance-equation .balance-plus { font-size:22px; }
+
+/* Чаши: только крупные атомы и количество, без дублирования формул */
+.balance-weighing-pan { justify-content:center; min-height:112px; padding:15px 9px; }
+.balance-weighing-counts { gap:10px; align-items:center; }
+.balance-weighing-chip { gap:8px; padding:5px 12px 5px 5px; font-size:clamp(18px,2.6vw,29px); line-height:1; }
+.balance-weighing-chip .balance-ball { width:clamp(43px,5vw,65px); height:clamp(43px,5vw,65px); font-size:clamp(19px,2.1vw,27px); border-width:1px; }
+.balance-weighing-support { height:73px; }
+@media(max-width:600px) {
+  .balance-lab .balance-compound { min-width:0; gap:3px; padding:0 2px; }
+  .balance-lab .balance-coefficient input,.balance-lab .balance-step { width:31px; }
+  .balance-lab .balance-step { height:30px; }
+  .balance-lab .balance-formula { font-size:clamp(17px,4.5vw,22px); }
+  .balance-weighing-pan { min-height:100px; padding:12px 4px; }
+  .balance-weighing-counts { gap:5px; }
+  .balance-weighing-chip { gap:4px; padding:3px 7px 3px 3px; font-size:18px; }
+  .balance-weighing-chip .balance-ball { width:40px; height:40px; font-size:17px; }
+}
