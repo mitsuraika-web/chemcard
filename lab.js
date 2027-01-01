@@ -80,6 +80,8 @@ rule("neutral-hcl","HCl","NaOH","Видимых изменений нет. Пр�
 rule("neutral-h2so4","H2SO4","NaOH","Видимых изменений нет. Происходит нейтрализация","H2SO4 + 2NaOH → Na2SO4 + 2H2O",{color:clear,ph:"neutral"});
 rule("neutral-hno3","HNO3","KOH","Видимых изменений нет. Происходит нейтрализация","HNO3 + KOH → KNO3 + H2O",{color:clear,ph:"neutral"});
 rule("neutral-koh","HCl","KOH","Видимых изменений нет. Происходит нейтрализация","HCl + KOH → KCl + H2O",{color:clear,ph:"neutral"});
+rule("neutral-hno3-na","HNO3","NaOH","Нейтрализация","HNO3 + NaOH → NaNO3 + H2O",{color:clear,ph:"neutral"});
+rule("neutral-h2so4-k","H2SO4","KOH","Нейтрализация","H2SO4 + 2KOH → K2SO4 + 2H2O",{color:clear,ph:"neutral"});
 rule("no-change","NaCl","NaNO3","Видимых изменений нет. Ионный обмен не приводит к образованию осадка, газа или воды","",{color:clear,ph:"neutral"});
 rule("no-change2","NaCl","Na2SO4","Видимых изменений нет. Ионный обмен не приводит к образованию осадка, газа или воды","",{color:clear,ph:"neutral"});
 // Следующие шаги разрешены только для явно моделируемых состояний.
@@ -102,46 +104,68 @@ const heats={
 "Fe(OH)3":["Fe2O3","2Fe(OH)3 → Fe2O3 + 3H2O",redbrown,"Бурый осадок превращается в красно-бурый оксид"]
 };
 // У каждого сосуда независимое состояние. Неподдерживаемые смеси не изменяют его.
-function empty(){return {kind:"empty",initial:null,solid:null,color:clear,precip:null,gas:false,ph:null,indicator:null,indicatorColor:null,volume:0,obs:"Пробирка пуста.",equation:"",history:[],event:""};}
+function empty(){return {kind:"empty",initial:null,solid:null,color:clear,precip:null,gas:false,ph:null,indicator:null,indicatorColor:null,volume:0,acidBase:null,drops:0,sediment:1,amphDrops:0,gasAt:0,obs:"Пробирка пуста.",equation:"",history:[],event:""};}
 function indicatorStyle(id,ph){
     if(id==="litmus")return [ph==="acid"?"#d75b67":ph==="base"?"#5b84d9":purple,"Лакмус "+(ph==="acid"?"краснеет":ph==="base"?"синеет":"остаётся фиолетовым")];
     if(id==="phenol")return [ph==="base"?pink:null,ph==="base"?"Фенолфталеин приобретает малиновый цвет":"Фенолфталеин остаётся бесцветным"];
-    return [ph==="acid"?"#e45c53":"#e7c94a",ph==="acid"?"Метилоранж краснеет":"Метилоранж становится жёлтым"];
+    // Учебная трёхцветная шкала по запросу преподавателя; реальный переход pH 3,1–4,4.
+    return [ph==="acid"?"#e45c53":ph==="neutral"?"#f4a04c":"#e7c94a",ph==="acid"?"Метилоранж краснеет":ph==="neutral"?"Метилоранж оранжевый (учебная шкала)":"Метилоранж становится жёлтым"];
 }
 function result(s,data,event,id){
-    const n={...s,kind:"mixed",solid:null,precip:null,gas:false,ph:null,indicator:null,indicatorColor:null,...data,event,history:[...s.history,id],volume:Math.min(72,Math.max(28,s.volume+12))};
-    if(s.indicator&&n.ph){n.indicator=s.indicator;n.indicatorColor=indicatorStyle(s.indicator,n.ph)[0];}
+    const n={...s,kind:"mixed",solid:null,precip:null,gas:false,ph:null,acidBase:null,indicator:null,indicatorColor:null,sediment:1,amphDrops:0,...data,event,history:[...s.history,id],volume:Math.min(82,Math.max(28,s.volume+7)),drops:s.drops+1};
+    if(s.indicator&&n.ph){n.indicator=s.indicator;const [col,desc]=indicatorStyle(s.indicator,n.ph);n.indicatorColor=col;n.obs+=". "+desc+".";}
+    if(n.gas)n.gasAt=Date.now();
     return {ok:true,state:n,id};
 }
-function apply(s,id,excess=false){
+const equivalents={HCl:-1,HNO3:-1,H2SO4:-1,NaOH:1,KOH:1};
+const signPhase=v=>v<0?"acid":v>0?"base":"neutral";
+const phaseLabel={acid:"Кислая среда",base:"Щелочная среда",neutral:"Нейтральная среда"};
+function acidBaseStep(s,id,eq){
+    const old=s.acidBase,newBalance=old+eq,ph=signPhase(newBalance);
+    const opposite=old!==0&&Math.sign(old)!==Math.sign(eq);
+    const pair=opposite&&s.kind==="single"?rules.find(x=>x.id.startsWith("neutral-")&&((x.a===s.initial&&x.b===id)||(x.b===s.initial&&x.a===id))):null;
+    const equation=opposite?(pair?.equation||"H⁺ + OH⁻ → H2O"):"";
+    const obs=(opposite?"Нейтрализация. ":old===0&&eq!==0&&s.kind==="mixed"?"Добавлен избыток "+(eq>0?"щёлочи. ":"кислоты. "):"")+phaseLabel[ph]+".";
+    const fromWater=s.kind==="single"&&s.initial==="H2O";
+    const n={...s,kind:fromWater?"single":opposite||s.kind==="mixed"||old===0||id!==s.initial?"mixed":"single",initial:fromWater?id:s.initial,acidBase:newBalance,ph,gas:false,obs,equation,event:"drop",history:[...s.history,id],volume:Math.min(82,s.volume+7),drops:s.drops+1};
+    if(s.indicator){const [color,text]=indicatorStyle(s.indicator,ph);n.indicatorColor=color;n.obs+=" "+text+".";}
+    const method=opposite&&pair?pair.id:opposite?"neutralize":eq>0?"base-drop":"acid-drop";
+    return {ok:true,state:n,id:method};
+}
+function apply(s,id){
     const r=R[id];if(!r)return {ok:false,reason:"Неизвестный реактив."};
-    if(excess&&!(["NaOH","KOH"].includes(id)&&s.kind==="mixed"&&amph[s.solid]))return {ok:false,reason:"Избыток щёлочи моделируется для растворения осадков Al(OH)3 и Zn(OH)2."};
     if(r.cat==="indicator"){
         if(s.kind==="empty")return {ok:false,reason:"Сначала добавь исследуемый раствор."};
         if(!s.ph||s.precip||s.color!==clear)return {ok:false,reason:"Для этой смеси действие индикатора пока не моделируется."};
         const [color,obs]=indicatorStyle(id,s.ph);
-        return {ok:true,id:id+"-"+s.ph,state:{...s,indicator:id,indicatorColor:color,gas:false,obs,equation:"",event:"drop",history:[...s.history,id]}};
+        return {ok:true,id:id+"-"+s.ph,state:{...s,indicator:id,indicatorColor:color,gas:false,obs,equation:"",event:"drop",history:[...s.history,id],drops:s.drops+1}};
     }
     if(s.kind==="empty"){
-        return {ok:true,id:"start",state:{...empty(),kind:"single",initial:id,solid:r.cat==="solid"?id:null,precip:r.cat==="solid"?r.color:null,color:r.cat==="solid"?clear:r.color,ph:r.ph||null,volume:r.cat==="solid"?0:29,obs:r.name+": "+(r.cat==="solid"?"твёрдое вещество":"раствор"),history:[id],event:r.cat==="solid"?"solid":"drop"}};
+        return {ok:true,id:"start",state:{...empty(),kind:"single",initial:id,solid:r.cat==="solid"?id:null,precip:r.cat==="solid"?r.color:null,color:r.cat==="solid"?clear:r.color,ph:r.ph||null,acidBase:equivalents[id]??(["H2O","NaCl","NaNO3"].includes(id)?0:null),drops:1,volume:r.cat==="solid"?0:29,obs:r.name+": "+(r.cat==="solid"?"твёрдое вещество":"раствор"),history:[id],event:r.cat==="solid"?"solid":"drop"}};
     }
+    if(s.acidBase!==null&&Object.prototype.hasOwnProperty.call(equivalents,id)&&!s.precip)return acidBaseStep(s,id,equivalents[id]);
+    if(s.acidBase!==null&&id==="H2O"){return {ok:true,id:"dilute",state:{...s,volume:Math.min(82,s.volume+7),drops:s.drops+1,gas:false,obs:"Раствор разбавлен водой. "+phaseLabel[s.ph]+".",equation:"",event:"drop",history:[...s.history,id]}};}
     if(s.kind==="single"){
         const match=rules.find(x=>(x.a===s.initial&&x.b===id)||(x.b===s.initial&&x.a===id));
         if(match){
             const {obs,equation,solid,precip,color,gas,ph}=match;
             return result(s,{obs,equation,solid:solid||null,precip:precip||null,color:color||clear,gas:!!gas,ph:ph||null},"drop",match.id);
         }
-        if(s.initial===id && r.cat!=="solid"){return {ok:true,id:"more",state:{...s,gas:false,volume:Math.min(72,s.volume+12),obs:"Добавлена ещё одна порция.",equation:"",event:"drop",history:[...s.history,id]}};}
+        if(s.initial===id && r.cat!=="solid"){return {ok:true,id:"more",state:{...s,gas:false,volume:Math.min(82,s.volume+7),drops:s.drops+1,obs:"Добавлена ещё одна порция.",equation:"",event:"drop",history:[...s.history,id]}};}
         if((s.initial==="H2O"&&r.cat!=="solid")||(id==="H2O"&&R[s.initial].cat!=="solid")){
             const sol=s.initial==="H2O"?r:R[s.initial];const style=s.indicator&&sol.ph?indicatorStyle(s.indicator,sol.ph):null;
-            return {ok:true,id:"dilute",state:{...s,initial:sol.id,color:sol.color,ph:sol.ph||null,indicator:s.indicator&&sol.ph?s.indicator:null,indicatorColor:style?style[0]:null,volume:Math.min(72,s.volume+12),obs:"Раствор разбавлен водой."+ (style?" "+style[1]:""),equation:"",event:"drop",history:[...s.history,id]}};
+            return {ok:true,id:"dilute",state:{...s,initial:sol.id,color:sol.color,ph:sol.ph||null,acidBase:equivalents[sol.id]??(["H2O","NaCl","NaNO3"].includes(sol.id)?0:null),indicator:s.indicator&&sol.ph?s.indicator:null,indicatorColor:style?style[0]:null,volume:Math.min(82,s.volume+7),drops:s.drops+1,obs:"Раствор разбавлен водой."+ (style?" "+style[1]:""),equation:"",event:"drop",history:[...s.history,id]}};
         }
     }
     if(s.kind==="mixed"){
         if(id==="HCl"&&dissolve[s.solid]){
             const [equation,color,gas]=dissolve[s.solid];return result(s,{equation,color,gas:!!gas,obs:gas?"Осадок растворяется, выделяется бесцветный газ":"Осадок растворяется"},"drop","dissolve-"+s.solid);
         }
-        if(["NaOH","KOH"].includes(id)&&excess&&amph[s.solid])return result(s,{equation:id==="KOH"?amph[s.solid].replace(/Na/g,"K"):amph[s.solid],color:clear,obs:"Белый осадок растворяется в избытке щёлочи",ph:"base"},"drop","excess-"+s.solid);
+        if(["NaOH","KOH"].includes(id)&&amph[s.solid]){
+            const need=s.solid==="Zn(OH)2"?2:1;
+            if((s.amphDrops||0)+1<need)return {ok:true,id:"partial-"+s.solid,state:{...s,gas:false,sediment:.45,amphDrops:(s.amphDrops||0)+1,volume:Math.min(82,s.volume+7),drops:s.drops+1,obs:"Осадок частично растворяется при добавлении щёлочи.",equation:"",event:"drop",history:[...s.history,id]}};
+            return result(s,{equation:id==="KOH"?amph[s.solid].replace(/Na/g,"K"):amph[s.solid],color:clear,obs:"Белый осадок растворился в избытке щёлочи",ph:"base"},"drop","excess-"+s.solid);
+        }
         if(id==="HCl"&&["AgCl","AgBr","AgI","BaSO4"].includes(s.solid))return {ok:true,id:"insoluble",state:{...s,gas:false,obs:"Осадок не растворяется в соляной кислоте.",equation:"",event:"drop",history:[...s.history,id]}};
     }
     return {ok:false,reason:"Эта комбинация пока не описана в модели. Содержимое пробирки не изменилось."};
@@ -161,14 +185,14 @@ const tasks=[
 ["Кислотно-основный индикатор","Добейся малиновой окраски фенолфталеина.",["phenol-base"]],
 ["Нагревание","Получи чёрный оксид из голубого осадка.",["heat-Cu(OH)2"]]
 ];
-const $=id=>document.getElementById(id),dom={page:$("lab-page"),home:$("home-page"),tubes:$("lab-tubes"),reagents:$("lab-reagents"),filters:$("lab-filters"),search:$("lab-search"),obs:$("lab-observation"),eq:$("lab-equation"),eqToggle:$("lab-equation-toggle"),log:$("lab-log"),add:$("lab-add"),excess:$("lab-excess"),heat:$("lab-heat"),empty:$("lab-empty")};
+const $=id=>document.getElementById(id),dom={page:$("lab-page"),home:$("home-page"),tubes:$("lab-tubes"),reagents:$("lab-reagents"),filters:$("lab-filters"),search:$("lab-search"),obs:$("lab-observation"),eq:$("lab-equation"),eqToggle:$("lab-equation-toggle"),log:$("lab-log"),add:$("lab-add"),heat:$("lab-heat"),empty:$("lab-empty")};
 let tubes=Array.from({length:4},empty),active=0,selected=null,category="all",mode="free",taskIndex=0,taskDone=false,log=[],eqShown=false,animation=0,animationToken=0;
 const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const subs="₀₁₂₃₄₅₆₇₈₉";
 const formula=s=>s.replace(/[A-Za-z)\]]\d+/g,m=>m[0]+m.slice(1).replace(/\d/g,d=>subs[Number(d)]));
 const display=id=>R[id]?.cat==="indicator"?R[id].name:formula(id);
 const show=(el,yes)=>el.classList.toggle("hidden",!yes);
-function select(id){if(!R[id])return;selected=id;renderShelf();renderControls();}
+function select(id){if(!R[id])return;selected=id;renderShelf();renderTubes();renderControls();}
 function selectTube(i){active=i;eqShown=false;animation=0;animationToken++;render();}
 function bottle(r){
     const icon=node("span","lab-bottle");icon.style.setProperty("--liquid",r.color);icon.dataset.kind=r.cat==="solid"?"solid":"liquid";
@@ -192,22 +216,45 @@ function renderTubes(){
     tubes.forEach((s,i)=>{
         const b=node("button","lab-tube-card");b.type="button";b.dataset.selected=String(active===i);b.setAttribute("aria-pressed",String(active===i));b.setAttribute("aria-label","Пробирка "+(i+1)+": "+s.obs);b.dataset.active=String(active===i);
         const scene=node("span","lab-tube-scene"),glass=node("span","lab-glass");
+        scene.style.setProperty("--empty-fraction",String(1-s.volume/100));
         glass.style.setProperty("--liquid",s.indicatorColor||s.color);glass.style.setProperty("--level",s.volume+"%");
         if(s.volume)glass.append(node("span","lab-tube-liquid"));
-        if(s.precip){const p=node("span","lab-precip");p.style.setProperty("--precip",s.precip);for(let j=0;j<12;j++){const dot=node("i","");dot.style.setProperty("--i",j);dot.style.setProperty("--x",(3+(j*23)%85)+"%");dot.style.setProperty("--y",(3+(j*7)%28)+"px");p.append(dot);}glass.append(p);}
-        if(s.gas){const bubbles=node("span","lab-bubbles");for(let j=0;j<7;j++){const bubble=node("i","");bubble.style.setProperty("--i",j);bubbles.append(bubble);}glass.append(bubbles);}
+        if(s.precip){
+            const p=node("span","lab-precip");p.style.setProperty("--precip",s.precip);p.style.setProperty("--sediment",String(s.sediment??1));
+            for(let j=0;j<24;j++){
+                const dot=node("i","");dot.style.setProperty("--i",j);
+                dot.style.setProperty("--x",(4+(j*37)%89)+"%");dot.style.setProperty("--y",(8+(j*19)%75)+"%");
+                dot.style.setProperty("--size",(3+(j*7)%6)+"px");p.append(dot);
+            }
+            glass.append(p);
+        }
+        if(s.gas&&Date.now()-s.gasAt<8500){
+            const bubbles=node("span","lab-bubbles");
+            for(let j=0;j<13;j++){
+                const bubble=node("i","");bubble.style.setProperty("--x",(7+Math.random()*82)+"%");bubble.style.setProperty("--size",(3+Math.random()*5)+"px");
+                bubble.style.setProperty("--delay",(Math.random()*1.7)+"s");bubble.style.setProperty("--duration",(1.05+Math.random()*1.55)+"s");bubble.style.setProperty("--drift",((Math.random()-.5)*16)+"px");bubbles.append(bubble);
+            }
+            glass.append(bubbles);
+        }
         glass.append(node("span","lab-glass-shine"));scene.append(glass,node("span","lab-rack"));
-        if(i===animation-1){if(s.event==="heat"){scene.append(node("span","lab-heat-glow"));}else if(s.event==="drop"){const pip=node("span","lab-pipette");pip.append(node("i",""),node("span","lab-drop"));scene.append(pip);}else if(s.event==="solid"){scene.append(node("span","lab-solid-drop"));}}
+        if(i===animation-1){if(s.event==="heat"){scene.append(node("span","lab-heat-glow"));}else if(s.event==="drop"){scene.append(node("span","lab-falling-drop"));}else if(s.event==="solid"){scene.append(node("span","lab-solid-drop"));}}
         const label=s.kind==="empty"?"Пусто":s.kind==="single"?display(s.initial):s.solid?formula(s.solid):"Раствор";
         b.append(scene,node("strong","",String(i+1)),node("small","lab-tube-label",label));b.addEventListener("click",()=>selectTube(i));
         b.addEventListener("dragover",e=>{e.preventDefault();e.dataTransfer.dropEffect="copy";b.classList.add("lab-drop-target");});b.addEventListener("dragleave",()=>b.classList.remove("lab-drop-target"));b.addEventListener("drop",e=>{e.preventDefault();b.classList.remove("lab-drop-target");const id=e.dataTransfer.getData("text/plain");if(!R[id])return;active=i;selected=id;renderShelf();perform("add");});
-        dom.tubes.append(b);
+        const holder=node("div","lab-tube-slot");holder.append(b);
+        if(active===i&&selected&&R[selected].cat!=="solid"){
+            const pip=node("button","lab-pipette-control");pip.type="button";pip.title="Добавить каплю: "+R[selected].name;pip.setAttribute("aria-label",pip.title);
+            const drawing=node("span","lab-pipette-drawing");drawing.append(node("i","lab-pipette-bulb"),node("i","lab-pipette-stem"),node("i","lab-pipette-tip"));pip.append(drawing);
+            pip.addEventListener("click",()=>perform("add"));holder.append(pip);
+        }
+        dom.tubes.append(holder);
     });
 }
 function renderControls(){const s=tubes[active];$("lab-active-label").textContent="Пробирка "+(active+1);
-    dom.add.disabled=!selected;dom.excess.disabled=!(["NaOH","KOH"].includes(selected)&&s.kind==="mixed"&&amph[s.solid]);dom.heat.disabled=!heats[s.solid];dom.empty.disabled=s.kind==="empty";
+    dom.add.disabled=!selected;dom.add.textContent=selected&&R[selected].cat==="solid"?"Добавить порцию":"Добавить каплю";dom.heat.disabled=!heats[s.solid];dom.empty.disabled=s.kind==="empty";
     $("lab-selection").textContent=selected?"Выбран: "+R[selected].name+(R[selected].cat==="indicator"?"":" · "+display(selected)):"Выбери склянку или перетащи её на пробирку.";
-    $("lab-mobile-add").disabled=dom.add.disabled;$("lab-mobile-excess").disabled=dom.excess.disabled;$("lab-mobile-add").textContent="Добавить в пробирку "+(active+1);$("lab-mobile-obs").textContent=s.obs;
+    $("lab-mobile-add").disabled=dom.add.disabled;$("lab-mobile-add").textContent=(selected&&R[selected].cat==="solid"?"Порция":"Капля")+" в пробирку "+(active+1);$("lab-mobile-obs").textContent=s.obs;
+    const note=$("lab-indicator-note");note.textContent="Учебная окраска: в действительности метилоранж при pH 7 жёлтый (переход около pH 3,1–4,4).";show(note,s.indicator==="methyl");
     dom.obs.textContent=s.obs;dom.eq.textContent=formula(s.equation);show(dom.eqToggle,!!s.equation);dom.eqToggle.textContent=eqShown?"Скрыть уравнение":"Показать уравнение";dom.eqToggle.setAttribute("aria-expanded",String(eqShown));show(dom.eq,eqShown&&!!s.equation);
 }
 function renderLog(){
@@ -221,22 +268,22 @@ function renderTask(){
 function render(){renderTubes();renderControls();renderTask();}
 function perform(action){
     const s=tubes[active];let outcome;
-    if(action==="heat")outcome=heat(s);else if(!selected)return;else outcome=apply(s,selected,action==="excess");
+    if(action==="heat")outcome=heat(s);else if(!selected)return;else outcome=apply(s,selected);
     if(!outcome.ok){eqShown=false;renderControls();dom.obs.textContent=outcome.reason;$("lab-mobile-obs").textContent=outcome.reason;show(dom.eqToggle,false);return;}
     tubes[active]=outcome.state;eqShown=false;animation=active+1;
-    log.push({tube:active+1,action:action==="heat"?"Нагревание":display(selected)+(action==="excess"?" · избыток":""),obs:outcome.state.obs,eq:outcome.state.equation});
+    log.push({tube:active+1,action:action==="heat"?"Нагревание":display(selected)+(R[selected].cat==="solid"?" · порция":" · капля"),obs:outcome.state.obs,eq:outcome.state.equation});
     if(log.length>60)log.shift();
-    if(mode==="task"&&tasks[taskIndex][2].includes(outcome.id))taskDone=true;
+    if(mode==="task"&&(tasks[taskIndex][2].includes(outcome.id)||(tasks[taskIndex][2].includes("phenol-base")&&outcome.state.indicator==="phenol"&&outcome.state.ph==="base")))taskDone=true;
     render();renderLog();
     const index=active,marker=++animationToken;
-    setTimeout(()=>{if(animationToken!==marker)return;animation=0;const scene=dom.tubes.children[index]?.querySelector(".lab-tube-scene");scene?.querySelector(".lab-pipette,.lab-heat-glow,.lab-solid-drop")?.remove();},1050);
+    setTimeout(()=>{if(animationToken!==marker)return;animation=0;const scene=dom.tubes.children[index]?.querySelector(".lab-tube-scene");scene?.querySelector(".lab-falling-drop,.lab-heat-glow,.lab-solid-drop")?.remove();},1050);
 }
 function resetAll(){animationToken++;tubes=Array.from({length:4},empty);active=0;selected=null;animation=0;eqShown=false;taskDone=false;render();renderShelf();}
 $("lab-open").addEventListener("click",()=>{show(dom.home,false);show(dom.page,true);render();window.scrollTo({top:0,behavior:"auto"});});
 $("lab-back").addEventListener("click",()=>{show(dom.page,false);show(dom.home,true);window.scrollTo({top:0,behavior:"auto"});});
 $("lab-reset").addEventListener("click",resetAll);
-dom.add.addEventListener("click",()=>perform("add"));dom.excess.addEventListener("click",()=>perform("excess"));dom.heat.addEventListener("click",()=>perform("heat"));
-$("lab-mobile-add").addEventListener("click",()=>perform("add"));$("lab-mobile-excess").addEventListener("click",()=>perform("excess"));
+dom.add.addEventListener("click",()=>perform("add"));dom.heat.addEventListener("click",()=>perform("heat"));
+$("lab-mobile-add").addEventListener("click",()=>perform("add"));
 dom.empty.addEventListener("click",()=>{tubes[active]=empty();eqShown=false;animation=0;animationToken++;render();});
 dom.eqToggle.addEventListener("click",()=>{eqShown=!eqShown;renderControls();});
 $("lab-log-clear").addEventListener("click",()=>{log=[];renderLog();});
