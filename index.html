@@ -14,7 +14,7 @@
 
     <link
         rel="stylesheet"
-        href="style.css?v=20270102-14"
+        href="style.css?v=20270102-16"
     >
 
     <style>
@@ -180,19 +180,25 @@
                 <button data-lab-mode="task" aria-pressed="false" type="button">Практикум</button>
             </nav>
             <section id="lab-task-panel" class="lab-task-panel hidden">
-                <div><strong id="lab-task-title"></strong><p id="lab-task-text"></p><p id="lab-task-status" role="status"></p></div>
+                <div><select id="lab-picker" aria-label="Выбрать задание"></select><strong class="hidden" id="lab-task-title"></strong><p id="lab-task-text"></p><p id="lab-task-status" role="status"></p></div>
                 <button id="lab-task-next" type="button" class="secondary-button">Другое задание →</button>
             </section>
             <div class="lab-room">
                 <div class="lab-bench">
                     <div class="lab-bench-head"><h2>Лабораторный стол</h2><span id="lab-active-label"></span></div>
-                    <div id="lab-tubes" class="lab-tubes" aria-label="Пробирки"></div>
+                    <div class="lc-stage">
+                        <div class="lc-shelves" aria-hidden="true"></div>
+                        <div class="lc-frame" aria-hidden="true"></div>
+                        <div id="lab-tubes" class="lab-tubes" aria-label="Пробирки"></div>
+                        <div class="lc-rail" aria-hidden="true"></div>
+                    </div>
                     <div class="lab-toolbar">
                         <button id="lab-add" class="create-button" type="button" disabled>Добавить каплю</button>
                         <button id="lab-heat" class="secondary-button" type="button" disabled>Нагреть</button>
                         <button id="lab-empty" class="secondary-button" type="button" disabled>Очистить пробирку</button>
                     </div>
                     <div id="lab-selection" class="lab-selection" aria-live="polite">Выбери склянку справа.</div>
+                    <details class="lc-composition"><summary>Состав пробирки</summary><div id="lab-mix"></div></details>
                     <div class="lab-observation" aria-live="polite">
                         <h3>Наблюдение</h3><p id="lab-observation">Пробирка пуста.</p><small id="lab-indicator-note" class="lab-indicator-note hidden"></small>
                         <button id="lab-equation-toggle" class="lab-text-button hidden" type="button" aria-expanded="false">Показать уравнение</button>
@@ -211,7 +217,7 @@
                 </aside>
             </div>
             <section class="lab-log-panel"><div class="lab-cabinet-head"><h2>Журнал опытов</h2><button id="lab-log-clear" class="lab-text-button" type="button">Очистить журнал</button></div><div id="lab-log"></div></section>
-            <p class="lab-scope">Учебная модель: капли кислоты и щёлочи условно равны по кислотно-основным эквивалентам. Не инструкция для реальных опытов.</p>
+            <p class="lab-scope">Учебная модель с условными дозами. Уравнения приведены в сокращённой ионной форме. Не все реакции и равновесия учтены. Отсутствие эффекта в модели не доказывает, что реакции нет.</p>
         </section>
     </main>
 
@@ -1325,7 +1331,7 @@
     <script src="groups.js?v=20261227-7"></script>
     <script src="word-import.js?v=20261227-8"></script>
     <script src="balance.js?v=20261229-12"></script>
-    <script src="lab.js?v=20270102-14"></script>
+    <script src="lab.js?v=20270102-16"></script>
 
 </body>
 

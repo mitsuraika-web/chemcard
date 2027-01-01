@@ -3745,3 +3745,67 @@ input, select, textarea, .rich-text-editor, .test-mode-option-content > div { mi
 @media(prefers-reduced-motion:reduce) {
     .lab-precip::before,.lab-precip i { animation:none; }
 }
+
+/* Стекло и штатив */
+.lc-stage {
+ --h:clamp(180px,21vw,268px); --w:clamp(50px,5.6vw,74px);
+ --rail:calc(62px + var(--h)*.31);
+ --metal:linear-gradient(#e4f5fa,#91aab6 32%,#f3ffff 39%,#879ba6 49%,#485e6e 90%,#bfdae1);
+ position:relative; isolation:isolate; overflow:hidden; border-radius:15px;
+ background:linear-gradient(to top,#112735 68px,#304857 68px,#7a929e 131px,#142c3b 132px);
+}
+.lc-shelves {position:absolute;inset:-9px -8px 132px;filter:blur(7px);background:
+ linear-gradient(115deg,#c4f1ff5c,transparent 48%,#07202b55),
+ repeating-linear-gradient(0deg,#091925 0 11px,#88b4bc55 12px 17px,transparent 20px 100px),
+ repeating-linear-gradient(90deg,#b0dded2b 0 41px,#102534 44px 77px,#966e552e 80px 113px,#102534 117px 164px),#173447}
+.lc-frame,.lc-rail {position:absolute;left:3%;right:3%;top:calc(62px + var(--h));height:15px;background:var(--metal);border-radius:4px;box-shadow:0 6px 8px #03121d99;pointer-events:none}
+.lc-frame:before,.lc-frame:after {content:"";position:absolute;bottom:100%;width:clamp(7px,1vw,13px);height:calc(var(--h)*.69);left:1%;background:linear-gradient(90deg,#354650,#dffaff 28%,#8097a4 58%,#233644)}
+.lc-frame:after {left:auto;right:1%}
+.lc-rail {top:var(--rail);height:12px;z-index:8;box-shadow:0 2px 3px #05162160}
+.lc-stage .lab-tubes {padding:0 6%;gap:0;border:none;background:transparent}
+.lc-stage .lab-tube-card {padding:0;gap:0;justify-content:flex-start;background:none;border:none;box-shadow:none;color:#e4f4fb}
+.lc-stage .lab-tube-scene {height:calc(var(--h) + 93px);--tube-height:var(--h)}
+.lc-stage .lab-glass {top:62px;height:var(--h);width:var(--w);border:2px solid #d8fcff93;border-top:0;border-bottom:4px solid #dafaffce;border-radius:0 0 60px 60px;background:linear-gradient(90deg,#dafaff50,transparent 24%,#ffffff07 73%,#d6f8ff41);box-shadow:inset 3px 0 3px #092131aa,inset -3px 0 4px #11293799,0 2px 3px #091f29}
+.lc-stage .lab-glass:before {height:auto;inset:4px 4% 4px;border-radius:0 0 45px 45px;background:linear-gradient(90deg,#fff7,transparent 5% 85%,#fff5 91%,transparent 95%)}
+.lab-rim {position:absolute;top:55px;left:50%;transform:translateX(-50%);width:calc(var(--w) + 5px);height:15px;border-radius:50%;background:#071c2d88;border:2px solid #c9e9ef;border-bottom:3px solid #efffff;box-shadow:inset 0 1px 2px #0008,0 2px 2px #09233370}
+.lc-stage .lab-rack {top:calc(var(--h) + 60px);width:var(--w);height:6px;left:50%;transform:translateX(-50%);border:none;border-radius:50%;background:#04192499;filter:blur(2px);z-index:auto}
+.lc-stage .lab-tube-liquid {opacity:1;border-top:2px solid #e6ffff99;box-shadow:inset 0 3px 4px #ffffff30}
+.lc-stage .lab-glass:not([data-fresh]) :is(.lab-tube-liquid,.lab-precip i),.lc-stage .lab-glass:not([data-fresh]) .lab-precip:before {animation:none}
+.lc-stage .lab-tube-card strong {background:#294656;color:#ebfbff;border-radius:7px;padding:4px 11px;line-height:18px}
+.lc-stage .lab-tube-label {margin-top:6px;font-size:12px;min-height:32px}
+.lc-stage .lab-tube-card[data-active=true] strong {color:#093932;background:#70e8cf}
+.lc-stage :is(.lab-tube-card:hover,.lab-drop-target,[data-active=true]) .lab-rim {border-color:#8fffe6;box-shadow:0 0 12px #63edcd9c}
+.lc-stage .lab-pipette-control {background:#10253355;border-color:#c2fff955}
+.lc-stage .lab-pipette-control:hover {background:#155d69}
+.lc-stage .lab-pipette-bulb {background:linear-gradient(90deg,#207977,#85e6cb,#18807f);border-color:#87c5be}
+.lab-cabinet .lab-reagents {scrollbar-color:#8da9aa #edf5f5}
+.lab-cabinet .lab-reagent {background:#f2f7f7;color:#183a42;border-color:#e9f1f1;padding:12px 4px 9px;gap:5px}
+.lab-cabinet .lab-reagent small {color:#496168;font-size:11px}
+.lab-cabinet .lab-reagent:is(:hover,[aria-pressed=true]) {background:#e1f7f1;border-color:#24887c;box-shadow:0 0 0 1px #24887c}
+.lab-cabinet .lab-bottle {margin:10px 0 3px;width:37px;height:46px;border-radius:13px 13px 6px 6px;border:1px solid #627b87;background:linear-gradient(90deg,#9bb4bf,#f9ffff 24%,#daeaf0 75%,#728f9c);box-shadow:0 4px 3px -1px #17384940,inset 0 -3px 2px #657b85}
+.lab-bottle:before {content:"";position:absolute;width:16px;left:50%;transform:translateX(-50%);height:8px;top:-6px;background:linear-gradient(90deg,#788e94,white,#91a5ac);border-inline:1px solid #7d9496}
+.lab-cabinet .lab-bottle-cap {top:-14px;width:22px;height:11px;border:1px solid #782e29;background:repeating-linear-gradient(90deg,#38000030 0 1px,transparent 1px 3px),linear-gradient(90deg,#903a31,#e18e80 28%,#a4463b 60%,#642622);box-shadow:inset 0 1px #fff7}
+.lab-bottle:after {content:"";position:absolute;inset:1px;border-radius:inherit;background:linear-gradient(90deg,#102e4255,transparent 10%,#ffffffc9 16%,transparent 26% 74%,#12263638 86%,#ffffff99 94%,#17263555)}
+.lab-cabinet .lab-bottle-label {display:none}
+.lab-cabinet .lab-filters button[aria-pressed=true],#lab-add {background:#096b69;color:white;border-color:#096b69}
+@media(max-width:480px){.lc-stage{--w:clamp(34px,11vw,48px);--h:156px}.lc-stage .lab-tube-label{font-size:10px}}
+.lab-cabinet .lab-bottle[data-amber=true] {background:linear-gradient(90deg,#562608,#cf8645,#874316,#502607);border-color:#643111}
+.lab-bottle[data-amber=true] .lab-bottle-fill {background:#65300db0;border-top-color:#ffdca380}
+.lab-bottle[data-amber=true]:before {background:linear-gradient(90deg,#643815,#df974e,#552509)}
+.lc-composition{border:1px solid #dce7e7;border-radius:12px;background:#f6faf9;margin:10px 0;color:#215754;font-size:14px}
+.lc-composition summary{padding:11px 14px;cursor:pointer;font-weight:600}
+#lab-mix{padding:0 14px 12px}
+.lc-line{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:5px 0}
+.lc-line strong{font-size:12px;min-width:87px}
+.lc-chip{background:white;border:1px solid #cde1de;border-radius:7px;padding:4px 7px;color:#133c40;font-variant-numeric:tabular-nums}
+.lab-equation,.lab-log-eq div{white-space:pre-line;line-height:1.55;overflow-wrap:anywhere}
+.lab-cabinet .lab-reagent{position:relative}
+.lc-kind{position:absolute;top:5px;left:5px;font-size:10px;color:#517578}
+.lab-cabinet .lab-bottle[data-kind=solid]{width:40px;border-radius:6px}
+.lab-cabinet .lab-bottle[data-kind=solid] .lab-bottle-cap{width:36px;background:linear-gradient(90deg,#394452,#98a7ae,#364b57);border-color:#344652;top:-9px}
+.lab-cabinet .lab-bottle[data-kind=gas]{width:23px;border-radius:8px;background:linear-gradient(90deg,#43645c,#b6e6db,#476158)}
+.lab-bottle[data-kind=gas] .lab-bottle-fill{display:none}
+.lab-precip i.lc-grain{border-radius:2px;clip-path:polygon(10% 12%,75% 0,100% 70%,45% 100%,0 75%);width:12px;height:10px}
+@media(max-width:480px){.lc-kind{font-size:9px;top:2px;left:3px}.lab-cabinet .lab-reagent{padding-top:18px}.lab-cabinet .lab-reagent-formula{font-size:12px}}
+.lab-task-panel>div{min-width:0;max-width:100%}
+#lab-picker{width:auto;max-width:100%;margin:0 0 5px;padding:8px 10px;border:1px solid #a6cfc9;border-radius:9px;font-size:14px;font-family:inherit;font-weight:600;color:#175c58;background:white}
